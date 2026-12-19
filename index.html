@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#161513">
+<title>Kočičí rajón</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #161513; color: #f7eedc;
+    --muted: #bbb0a0; --line: #3b342c; --gold: #ffd269; --mint: #91e2ba; --rose: #ffa58e; }
+  * { box-sizing: border-box }
+  body { margin: 0; background: radial-gradient(ellipse at 38% -15%, #3b2d1f, transparent 53%), #161513; min-height: 100vh }
+  main { width: min(1320px, 96%); margin: auto; padding: 26px 0 24px }
+  header, .identity, .scoreboard, .score, .controls, .shop-title, .item, .connection { display: flex; align-items: center }
+  header { justify-content: space-between; gap: 18px; padding: 0 0 20px; border-bottom: 1px solid var(--line) }
+  .identity { gap: 12px }
+  .logo { display: grid; place-items: center; width: 49px; height: 49px; border-radius: 14px; background: var(--gold); color: #322418; font-size: 28px }
+  h1, h2, p { margin: 0 }
+  h1 { font-size: clamp(24px, 3.2vw, 37px); font-weight: 900; line-height: 1; letter-spacing: -.05em }
+  .connection { gap: 8px; color: var(--muted); font-size: 13px }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold) }
+  .dot.online { background: var(--mint); box-shadow: 0 0 12px #91e2ba88 }
+  .scoreboard { justify-content: center; gap: clamp(8px, 2vw, 24px); margin: 18px 0 14px }
+  .score { flex: 1; gap: 10px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: #24211d }
+  .score.red { flex-direction: row-reverse; text-align: right }
+  .score strong { flex: 1; font-size: 15px }
+  .score b { font-size: 23px; white-space: nowrap }
+  .green { color: var(--mint) }
+  .red { color: var(--rose) }
+  .timer { font-variant-numeric: tabular-nums; color: #e6d9c2; font-weight: 750 }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: 14px }
+  .arena { position: relative; border: 1px solid #554639; border-radius: 16px; overflow: hidden; background: #2b221b }
+  canvas { display: block; width: 100%; aspect-ratio: 1000 / 560 }
+  .veil { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px;
+    background: #17130ede; backdrop-filter: blur(2px); text-align: center }
+  [hidden] { display: none !important }
+  .dialog { width: min(100%, 400px); padding: 18px; display: grid; gap: 12px }
+  .dialog h2 { font-size: clamp(26px, 4vw, 48px); line-height: 1; letter-spacing: -.05em }
+  .dialog p { color: #e6d7bf; line-height: 1.4 }
+  .join-row { display: flex; gap: 8px; margin-top: 5px }
+  button, input, select { font: inherit; border-radius: 9px }
+  input { min-width: 0; flex: 1; border: 1px solid #83715b; color: #fff3da; background: #2c251d; padding: 9px }
+  .difficulty { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; font-size: 13px }
+  select { border: 1px solid #83715b; background: #2c251d; color: #fff3da; padding: 7px; min-width: 112px }
+  button { border: 1px solid transparent; background: var(--gold); color: #2d2113; font-weight: 800; cursor: pointer; padding: 9px 13px }
+  button:hover:not(:disabled) { background: #ffe3a1 }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #fff3ce; outline-offset: 3px }
+  button:disabled { cursor: default }
+  .side { display: grid; align-content: start; gap: 12px }
+  .card { border-radius: 14px; border: 1px solid var(--line); background: #24211d; padding: 14px }
+  .shop-title { justify-content: space-between; margin-bottom: 12px; gap: 7px }
+  .card h2 { font-size: 17px }
+  .tokens { color: var(--gold); background: #3c3020; border-radius: 7px; padding: 4px 8px; font-size: 13px; white-space: nowrap }
+  .item { width: 100%; gap: 9px; text-align: left; background: #302921; border-color: #4a3e32; color: #f7eedc; margin-top: 7px; padding: 8px }
+  .item:hover:not(:disabled) { background: #4b3b24 }
+  .item:disabled { color: #ddcdb7; opacity: .76 }
+  .item-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 7px; background: #463520; color: var(--gold); flex: 0 0 32px }
+  .item strong, .item small { display: block }
+  .item strong { font-size: 13px }
+  .item small { font-size: 11px; color: #d0bc9f; font-weight: 500; margin-top: 3px }
+  .item output { margin-left: auto; color: var(--gold); font-size: 12px; white-space: nowrap }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.4; margin-top: 10px }
+  .water { font-size: 12px; color: #b6dff1; margin: 0 0 9px }
+  .teamline { display: flex; justify-content: space-between; align-items: baseline; margin: 7px 0 0; font-size: 13px; gap: 8px }
+  .teamline span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .teamline b { color: var(--gold); font-variant-numeric: tabular-nums }
+  .bot-shop { margin: 3px 0 0; color: var(--muted); font-size: 11px }
+  .controls { flex-wrap: wrap; gap: 8px 18px; margin: 12px 0 0; color: var(--muted); font-size: 12px }
+  kbd { display: inline-block; font: 700 11px system-ui; color: #eadcc7; background: #302a23; border: 1px solid #554839;
+    border-radius: 4px; padding: 2px 6px; margin-right: 3px }
+  .status { color: var(--gold); min-height: 1.3em }
+  .touch { display: none; flex-wrap: wrap; margin-top: 10px; justify-content: space-between; gap: 10px }
+  .touch button { touch-action: none; min-width: 42px; min-height: 42px }
+  .directions { display: flex; gap: 4px }
+  @media (max-width: 950px) { .layout { grid-template-columns: 1fr } .side { grid-template-columns: 1fr 1fr } }
+  @media (max-width: 500px) { main { padding-top: 13px; width: 97% } header { padding-bottom: 10px } .score { padding: 6px 8px; gap: 4px } .score strong { font-size: 11px } .score b { font-size: 16px } .side { grid-template-columns: 1fr } .dialog { padding: 4px; gap: 5px } .dialog p { font-size: 12px } }
+  @media (max-width: 500px) { .arena:has(#lobby:not([hidden])) { min-height: 220px } }
+  @media (pointer: coarse) { .touch { display: flex } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="identity"><span class="logo" aria-hidden="true">🐾</span><h1>Kočičí rajón</h1></div>
+    <div class="connection"><span id="dot" class="dot"></span><span id="connection">Připojování…</span></div>
+  </header>
+  <section class="scoreboard" aria-label="Skóre zápasu">
+    <div class="score green"><strong>Mátové tlapky</strong><b id="score0">0 / 5</b></div>
+    <time class="timer" id="timer">0:00</time>
+    <div class="score red"><strong>Rezavé tlapky</strong><b id="score1">0 / 5</b></div>
+  </section>
+  <div class="layout">
+    <div>
+      <section class="arena" aria-label="Herní aréna">
+        <canvas id="arena" width="1000" height="560" aria-label="Dva byty oddělené chodbou">2D kočičí aréna</canvas>
+        <div class="veil" id="lobby">
+          <form class="dialog" id="join">
+            <h2>Vstup do arény</h2>
+            <p>Označ všech pět soupeřových věcí, než je uklízečka stihne vyčistit.</p>
+            <label class="difficulty" for="difficulty">Obtížnost bota
+              <select id="difficulty">
+                <option value="easy">Lehká</option>
+                <option value="normal" selected>Normální</option>
+                <option value="hard">Těžká</option>
+              </select>
+            </label>
+            <div class="join-row"><input id="name" aria-label="Jméno kočky" placeholder="Jméno kočky" maxlength="18" autocomplete="off"><button type="submit">Hrát</button></div>
+            <p class="status" id="join-error" role="status"></p>
+          </form>
+        </div>
+        <div class="veil" id="finish" hidden>
+          <div class="dialog"><h2 id="result"></h2><p id="result-detail"></p><button id="restart">Odveta</button></div>
+        </div>
+      </section>
+      <div class="controls">
+        <span><kbd>WASD</kbd> <kbd>↑↓←→</kbd> pohyb</span><span><kbd>E</kbd> drž u soupeřovy věci</span><span><kbd>F</kbd> kousni uklízečku nebo čůrajícího soupeře</span>
+        <span class="status" id="hint" role="status"></span>
+      </div>
+      <div class="touch">
+        <div class="directions"><button data-key="ArrowLeft" aria-label="Doleva">←</button><button data-key="ArrowUp" aria-label="Nahoru">↑</button><button data-key="ArrowDown" aria-label="Dolů">↓</button><button data-key="ArrowRight" aria-label="Doprava">→</button></div>
+        <div class="directions"><button data-key="KeyE">Označit</button><button data-key="KeyF">Kousnout</button></div>
+      </div>
+    </div>
+    <aside class="side" aria-label="Hráči a vylepšení">
+      <section class="card">
+        <div class="shop-title"><h2>Obchod</h2><span class="tokens">● <b id="coins">0</b> žetonů</span></div>
+        <button class="item" id="paw" disabled><span class="item-icon" aria-hidden="true">🐾</span><span><strong>Rychlá packa</strong><small>Rychlejší běh</small></span><output id="paw-cost">2 ●</output></button>
+        <button class="item" id="bladder" disabled><span class="item-icon" aria-hidden="true">◆</span><span><strong>Super močák</strong><small>Rychlejší označování</small></span><output id="bladder-cost">2 ●</output></button>
+        <button class="item" id="cleaner" disabled><span class="item-icon" aria-hidden="true">✦</span><span><strong>Týmová uklízečka</strong><small id="cleaner-level">Rychlejší úklid · 0 / 3</small></span><output id="cleaner-cost">2 ●</output></button>
+        <p class="note">Vylepšení trvá 20 s. Nakoupíš na vlastní polovině.</p>
+      </section>
+      <section class="card"><p class="water" id="water">Po označení si doplň vodu doma.</p><h2>Kočky v aréně</h2><div id="roster"><p class="note">Aréna čeká na hráče.</p></div></section>
+    </aside>
+  </div>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const canvas = byId('arena');
+const ctx = canvas.getContext('2d');
+const colors = ['#93e4bd', '#ffad95'];
+const teams = ['Mátové tlapky', 'Rezavé tlapky'];
+const difficultyLabels = { easy: 'Lehká', normal: 'Normální', hard: 'Těžká' };
+const keys = new Set();
+const smooth = new Map();
+let game = { players: [], furniture: [], cleaners: [], winner: null, seconds: 0 };
+let id, token, queuedBuy, restart, queuedBite = false, polling = false;
+let rosterSignature = '';
+
+function box(x, y, w, h, radius, fill, stroke) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+}
+function ellipse(x, y, w, h, fill) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+function label(value, x, y, size, color, weight = 700) {
+  ctx.font = weight + ' ' + size + 'px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = color;
+  ctx.fillText(value, x, y);
+}
+function line(points, color, width) {
+  ctx.beginPath();
+  ctx.moveTo(...points[0]);
+  points.slice(1).forEach(point => ctx.lineTo(...point));
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+}
+
+function floor() {
+  box(0, 0, 1000, 560, 0, '#30251e');
+  for (const [x, hue] of [[32, 'green'], [531, 'red']]) {
+    const green = hue === 'green';
+    const wall = green ? '#25423a' : '#613d36';
+    const rug = green ? '#2c6052' : '#814e48';
+    const edge = green ? '#518d75' : '#b67564';
+    box(x - 5, 25, 447, 506, 20, '#1b1916');
+    box(x, 26, 437, 498, 16, green ? '#3d5243' : '#705044', edge);
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, 26, 437, 498, 16);
+    ctx.clip();
+    for (let row = 0; row < 17; row++) {
+      for (let col = -1; col < 5; col++) {
+        box(x + col * 114 + (row % 2) * 55, 30 + row * 31, 112, 29, 2, (row + 3 * col) % 4 === 1 ? '#ffffff09' : '#16130f12');
+      }
+    }
+    box(x + 43, 74, 351, 379, 25, rug, edge);
+    box(x + 52, 83, 333, 361, 20, null, '#ffffff28');
+    for (let row = 0; row < 7; row++) {
+      for (let col = 0; col < 6; col++) {
+        const cx = x + 81 + col * 55, cy = 104 + row * 53;
+        line([[cx - 7, cy], [cx, cy - 6], [cx + 7, cy], [cx, cy + 6], [cx - 7, cy]], '#ffffff12', 1);
+      }
+    }
+    box(x, 26, 437, 30, 0, wall);
+    box(x, 515, 437, 9, 0, wall);
+    ctx.restore();
+    label(green ? 'MÁTOVÝ BYT' : 'REZAVÝ BYT', x + 218, 47, 13, green ? '#abe6c9' : '#ffc4b3', 850);
+    for (const dx of [18, 419]) {
+      for (const y of [83, 480]) {
+        box(x + dx - 10, y, 20, 23, 4, '#242b25', edge);
+        box(x + dx - 7, y + 3, 14, 14, 2, green ? '#70988a' : '#a17962');
+      }
+    }
+    const bx = green ? 120 : 880;
+    box(bx - 37, 275, 74, 47, 10, wall, edge);
+    ellipse(bx, 291, 15, 8, '#22414a');
+    ellipse(bx, 289, 13, 6, '#88d5ed');
+    ellipse(bx + 3, 288, 6, 2, '#c6edf5');
+    label('VODA', bx, 313, 11, '#c6edf5', 850);
+    const sx = green ? 71 : 929;
+    box(sx - 24, 178, 48, 47, 8, '#261f1a', edge);
+    box(sx - 17, 184, 34, 36, 5, green ? '#34594e' : '#744940');
+    label('ÚKRYT', sx, 238, 9, colors[green ? 0 : 1], 800);
+  }
+  for (let y = 31; y < 520; y += 24) {
+    box(483, y, 34, 21, 3, y % 48 === 31 ? '#413229' : '#392c24');
+  }
+  label('↔', 500, 301, 25, '#d3b694', 700);
+}
+
+const backdrop = document.createElement('canvas');
+backdrop.width = canvas.width;
+backdrop.height = canvas.height;
+floor();
+backdrop.getContext('2d').drawImage(canvas, 0, 0);
+
+function furniture(item) {
+  const { x, y, kind, marked, team } = item;
+  const accent = team ? '#cf7e6c' : '#69a78b';
+  const dark = team ? '#633732' : '#335b4d';
+  const light = team ? '#f0a894' : '#a5d6b7';
+  const width = kind === 'gauč' ? 50 : 34;
+  ellipse(x, y + 11, width + 5, 26, '#15120b55');
+  ellipse(x, y + 10, width, 22, marked ? '#d99f4d65' : '#eed5a53a');
+  if (kind === 'gauč') {
+    box(x - 45, y - 25, 90, 52, 12, dark, '#24241c');
+    box(x - 37, y - 25, 74, 17, 7, accent, dark);
+    box(x - 35, y - 8, 34, 25, 5, accent, dark);
+    box(x + 1, y - 8, 34, 25, 5, accent, dark);
+    for (const dx of [-45, 33]) box(x + dx, y - 15, 12, 35, 5, light, dark);
+  } else if (kind === 'pelíšek') {
+    ellipse(x, y - 3, 34, 27, dark);
+    ellipse(x, y - 8, 32, 24, light);
+    ellipse(x, y - 9, 23, 16, accent);
+    line([[x - 8, y - 7], [x, y - 2], [x + 8, y - 7]], dark, 2);
+  } else if (kind === 'květina') {
+    box(x - 17, y - 7, 34, 27, 8, '#b2714e', '#633c2b');
+    ellipse(x, y - 7, 16, 8, '#493728');
+    line([[x, y - 8], [x, y - 33]], '#82b06d', 4);
+    ellipse(x - 9, y - 25, 12, 7, '#6d9d65');
+    ellipse(x + 10, y - 37, 13, 7, '#a2c777');
+    ellipse(x - 3, y - 41, 9, 12, '#7baf67');
+  } else if (kind === 'stolek') {
+    for (const dx of [-23, 18]) box(x + dx, y + 4, 6, 20, 2, '#4d3023');
+    box(x - 30, y - 25, 60, 42, 9, '#a67850', '#57392b');
+    box(x - 25, y - 20, 50, 29, 7, '#c59462');
+    box(x - 15, y - 14, 21, 17, 3, dark);
+    ellipse(x + 13, y - 7, 6, 6, '#f1dcb7');
+  } else {
+    box(x - 26, y - 4, 52, 29, 8, dark, '#382d25');
+    box(x - 7, y - 41, 14, 50, 5, '#b68c5c', '#765439');
+    for (let yy = -25; yy < 7; yy += 6) line([[x - 6, y + yy], [x + 6, y + yy - 3]], '#e4be83', 2);
+    box(x - 24, y - 47, 48, 17, 6, accent, dark);
+  }
+  box(x - 39, y + 32, 78, 20, 7, '#211c17dd');
+  label(kind, x + (marked ? -5 : 0), y + 46, 12, marked ? '#ffdb8a' : '#fff1db');
+  if (marked) label('✓', x + 28, y + 46, 12, '#ffdb8a', 900);
+}
+
+function cat(player, time, x, y) {
+  const main = colors[player.team];
+  const dark = player.team ? '#ae5a44' : '#3f876f';
+  const bounce = player.moving ? Math.sin(time / 55) * 2 : 0;
+  ellipse(x, y + 8, 23, 10, '#120e0a70');
+  if (player.id === id) {
+    ctx.beginPath();
+    ctx.ellipse(x, y + 6, 25, 14, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = '#ffdb82';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+  ctx.save();
+  ctx.translate(x, y + bounce);
+  ctx.scale(player.face, 1);
+  ctx.beginPath();
+  ctx.moveTo(-12, -6);
+  ctx.quadraticCurveTo(-31, -8, -29, -23 + Math.sin(time / 190) * 3);
+  ctx.strokeStyle = dark;
+  ctx.lineWidth = 7;
+  ctx.stroke();
+  ellipse(-4, -5, 18, 12, dark);
+  ellipse(-5, -8, 16, 10, main);
+  ellipse(-12, 3, 5, 5, main);
+  ellipse(8, 3, 5, 5, main);
+  ctx.beginPath();
+  ctx.moveTo(-1, -22); ctx.lineTo(1, -36); ctx.lineTo(11, -27);
+  ctx.lineTo(18, -28); ctx.lineTo(26, -35); ctx.lineTo(27, -20);
+  ctx.closePath();
+  ctx.fillStyle = dark;
+  ctx.fill();
+  ellipse(13, -17, 16, 13, main);
+  ellipse(10, -18, 1.9, 3.1, '#26201a');
+  ellipse(21, -18, 1.9, 3.1, '#26201a');
+  ellipse(17, -12, 2.8, 1.6, '#ad625a');
+  ctx.restore();
+  const name = player.name + (player.id === id ? ' • ty' : '');
+  ctx.font = '700 12px system-ui';
+  const width = ctx.measureText(name).width + 14;
+  box(x - width / 2, y + 18, width, 19, 6, '#201a16eb');
+  label(name, x, y + 32, 12, main);
+  if (player.progress > 0) {
+    box(x - 25, y - 48, 50, 6, 3, '#241a13');
+    box(x - 24, y - 47, 48 * player.progress, 4, 2, '#ffce67');
+  } else if (player.bitten) {
+    label('!', x, y - 40, 19, '#ffbc80', 900);
+  }
+}
+
+function drawCleaner(cleaner, time, x, y) {
+  if (cleaner.mode === 'hidden') {
+    label('Zz', x, y + 1, 15, colors[cleaner.team], 900);
+    return;
+  }
+  const accent = colors[cleaner.team];
+  const working = cleaner.mode === 'cleaning';
+  ellipse(x, y + 7, 17, 7, '#21170a75');
+  box(x - 9, y - 15, 18, 19, 5, accent, '#45342b');
+  box(x - 6, y - 9, 12, 12, 3, '#fcf2d8');
+  ellipse(x, y - 20, 7, 8, '#f2c99e');
+  ellipse(x, y - 25, 8, 4, '#674336');
+  const sway = working ? Math.sin(time / 95) * 5 : 0;
+  line([[x + 10, y - 17], [x + 19 + sway, y + 4]], '#e4be8c', 3);
+  box(x + 13 + sway, y + 2, 14, 5, 2, '#d7a769');
+  box(x - 34, y + 12, 68, 16, 5, '#251e19e8');
+  label(cleaner.mode === 'fleeing' ? 'Utíká!' : 'Uklízečka', x, y + 23, 10, accent);
+  if (working) {
+    box(x - 19, y - 36, 38, 5, 2, '#241a13');
+    box(x - 19, y - 36, 38 * cleaner.progress, 5, 2, '#acebfa');
+  }
+}
+
+function draw(time) {
+  ctx.drawImage(backdrop, 0, 0);
+  game.furniture.forEach(furniture);
+  const actors = [...game.players, ...game.cleaners.map(c => ({ ...c, id: 'cleaner' + c.team }))];
+  const visible = new Set(actors.map(p => p.id));
+  for (const key of smooth.keys()) if (!visible.has(key)) smooth.delete(key);
+  actors.sort((a, b) => a.y - b.y);
+  for (const p of actors) {
+    const position = smooth.get(p.id) || { x: p.x, y: p.y };
+    const blend = Math.hypot(p.x - position.x, p.y - position.y) > 85 ? 1 : 0.27;
+    position.x += (p.x - position.x) * blend;
+    position.y += (p.y - position.y) * blend;
+    smooth.set(p.id, position);
+    if (p.mode) {
+      drawCleaner(p, time, position.x, position.y);
+      continue;
+    }
+    if (p.target !== -1) {
+      const target = game.furniture[p.target];
+      for (let i = 0; i < 5; i++) {
+        const t = (time / 350 + i / 5) % 1;
+        ellipse(position.x + (target.x - position.x) * t,
+          position.y + (target.y - position.y) * t - Math.sin(Math.PI * t) * 13, 2, 2, '#ffce67');
+      }
+    }
+    cat(p, time, position.x, position.y);
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+function setConnection(connected, message) {
+  byId('dot').classList.toggle('online', connected);
+  byId('connection').textContent = message;
+}
+
+function render() {
+  const mine = game.players.find(p => p.id === id);
+  for (let team = 0; team < 2; team++) {
+    byId('score' + team).textContent = game.furniture.filter(f => f.team !== team && f.marked).length + ' / 5';
+  }
+  byId('timer').textContent = Math.floor(game.seconds / 60) + ':' + String(game.seconds % 60).padStart(2, '0');
+  byId('coins').textContent = mine?.coins ?? 0;
+  const home = mine && (mine.team === 0 ? mine.x < 480 : mine.x > 520);
+  for (const item of ['paw', 'bladder']) {
+    const seconds = mine?.[item + 'Seconds'] ?? 0;
+    byId(item).disabled = !home || mine.coins < 2 || seconds > 0 || game.winner !== null;
+    byId(item + '-cost').textContent = seconds ? seconds + ' s' : '2 ●';
+  }
+  const cleaner = mine && game.cleaners[mine.team];
+  const cleanerLevel = cleaner?.level ?? 0;
+  byId('cleaner').disabled = !home || mine.coins < 2 || cleanerLevel >= 3 || game.winner !== null;
+  byId('cleaner-level').textContent = 'Úroveň ' + cleanerLevel + ' / 3' + (cleanerLevel ? ' · ' + cleaner.upgradeSeconds + ' s' : '');
+  byId('cleaner-cost').textContent = cleanerLevel >= 3 ? '✓' : '2 ●';
+  const water = mine ? (mine.water ? 'Voda doplněna' : 'Žízeň · vrať se k misce ve svém bytě') : 'Po označení si doplň vodu doma.';
+  if (byId('water').textContent !== water) byId('water').textContent = water;
+  const nearby = mine && game.furniture.find(f => f.team !== mine.team && !f.marked && Math.hypot(f.x - mine.x, f.y - mine.y) < 62);
+  const rival = mine && game.cleaners[1 - mine.team];
+  const canBite = rival && ['walking', 'cleaning'].includes(rival.mode) && Math.hypot(rival.x - mine.x, rival.y - mine.y) < 52;
+  const canBiteCat = mine && game.players.some(p => p.team !== mine.team && p.progress > 0 && Math.hypot(p.x - mine.x, p.y - mine.y) < 52);
+  let hint = '';
+  if (mine && game.winner === null) {
+    if (mine.bitten && !mine.water) hint = 'Soupeř tě kousl. Vrať se k misce.';
+    else if (canBiteCat) hint = 'F · přerušit soupeřovo čůrání';
+    else if (canBite) hint = 'F · kousnout uklízečku';
+    else if (!mine.water) hint = 'Doplň vodu doma.';
+    else if (nearby) hint = 'Podrž E · ' + nearby.kind;
+  }
+  if (byId('hint').textContent !== hint) byId('hint').textContent = hint;
+  const bot = game.players.find(p => p.bot);
+  const botItems = bot ? [
+    bot.pawSeconds && 'Rychlá packa',
+    bot.bladderSeconds && 'Super močák',
+    game.cleaners[bot.team].level && 'Rychlejší úklid'
+  ].filter(Boolean) : [];
+  const signature = JSON.stringify([game.players.map(p => [p.id, p.name, p.score, p.team]), id, bot?.difficulty, bot?.coins, botItems]);
+  if (signature !== rosterSignature) {
+    rosterSignature = signature;
+    byId('roster').replaceChildren();
+    for (const player of [...game.players].sort((a, b) => a.team - b.team || b.score - a.score)) {
+      const row = document.createElement('div');
+      row.className = 'teamline ' + (player.team ? 'red' : 'green');
+      const name = document.createElement('span');
+      name.textContent = player.name + (player.id === id ? ' · ty' : '');
+      const score = document.createElement('b');
+      score.textContent = player.score;
+      row.append(name, score);
+      byId('roster').append(row);
+      if (player.bot) {
+        const status = document.createElement('p');
+        status.className = 'bot-shop';
+        status.textContent = [difficultyLabels[player.difficulty], 'Žetony: ' + player.coins, ...botItems].join(' · ');
+        byId('roster').append(status);
+      }
+    }
+    if (!game.players.length) {
+      const note = document.createElement('p');
+      note.className = 'note';
+      note.textContent = 'Aréna čeká na hráče.';
+      byId('roster').append(note);
+    }
+  }
+  byId('finish').hidden = !mine || game.winner === null;
+  if (mine && game.winner !== null) {
+    byId('result').textContent = game.winner === mine.team ? 'Vyhráli jste!' : 'Soupeř vyhrál!';
+    byId('result-detail').textContent = teams[game.winner] + ' označily všech pět soupeřových věcí.';
+  }
+}
+
+async function post(route, data) {
+  const response = await fetch(route, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data), signal: AbortSignal.timeout(3000)
+  });
+  const value = await response.json();
+  if (!response.ok) throw Object.assign(new Error(value.error), { status: response.status });
+  return value;
+}
+const active = (...codes) => codes.some(code => keys.has(code));
+async function poll() {
+  if (polling) return;
+  polling = true;
+  const currentToken = token;
+  try {
+    let update;
+    if (currentToken) {
+      const buy = queuedBuy;
+      const newRound = restart;
+      const bite = queuedBite || active('KeyF');
+      queuedBuy = undefined;
+      queuedBite = false;
+      restart = false;
+      update = await post('/play', {
+        token: currentToken, buy, restart: newRound,
+        x: Number(active('ArrowRight', 'KeyD')) - Number(active('ArrowLeft', 'KeyA')),
+        y: Number(active('ArrowDown', 'KeyS')) - Number(active('ArrowUp', 'KeyW')),
+        mark: active('KeyE'), bite
+      });
+    } else {
+      const response = await fetch('/state', { signal: AbortSignal.timeout(3000) });
+      if (!response.ok) throw new Error();
+      update = await response.json();
+    }
+    if (token !== currentToken) return;
+    game = update;
+    setConnection(true, 'Hráči: ' + game.players.filter(p => !p.bot).length);
+    render();
+  } catch (error) {
+    if (token !== currentToken) return;
+    if (error.status === 410) {
+      id = token = undefined;
+      byId('lobby').hidden = false;
+      byId('finish').hidden = true;
+      byId('join-error').textContent = error.message;
+    }
+    setConnection(false, 'Spojení se serverem…');
+  } finally { polling = false; }
+}
+setInterval(poll, 75);
+poll();
+
+byId('join').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.submitter;
+  button.disabled = true;
+  byId('join-error').textContent = '';
+  try {
+    const joined = await post('/join', { name: byId('name').value, difficulty: byId('difficulty').value });
+    ({ token, id } = joined);
+    game = joined;
+    keys.clear();
+    byId('lobby').hidden = true;
+    render();
+  } catch (error) {
+    byId('join-error').textContent = error.status ? error.message : 'Spusť server a otevři hru přes jeho adresu.';
+  } finally { button.disabled = false; }
+});
+const inputs = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyF'];
+window.addEventListener('keydown', event => {
+  if (!token || !inputs.includes(event.code)) return;
+  event.preventDefault();
+  if (event.code === 'KeyF' && !event.repeat) queuedBite = true;
+  keys.add(event.code);
+});
+window.addEventListener('keyup', event => keys.delete(event.code));
+window.addEventListener('blur', () => keys.clear());
+window.addEventListener('pagehide', () => {
+  if (token) navigator.sendBeacon('/leave', JSON.stringify({ token }));
+  id = token = undefined;
+  byId('lobby').hidden = false;
+  byId('finish').hidden = true;
+});
+for (const button of document.querySelectorAll('[data-key]')) {
+  button.addEventListener('pointerdown', event => {
+    button.setPointerCapture(event.pointerId);
+    if (button.dataset.key === 'KeyF') queuedBite = true;
+    keys.add(button.dataset.key);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    button.addEventListener(type, () => keys.delete(button.dataset.key));
+  }
+}
+for (const item of ['paw', 'bladder', 'cleaner']) byId(item).addEventListener('click', () => { queuedBuy = item; });
+byId('restart').addEventListener('click', () => { restart = true; keys.clear(); });
+</script>
+</body>
+</html>
