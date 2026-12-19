@@ -6,6 +6,8 @@ const os = require('node:os');
 
 const page = fs.readFileSync(path.join(__dirname, 'index.html'));
 const three = fs.readFileSync(path.join(__dirname, 'three.min.js'));
+const icon = fs.readFileSync(path.join(__dirname, 'icon.png'));
+const manifest = fs.readFileSync(path.join(__dirname, 'manifest.webmanifest'));
 const bases = [{ x: 120, y: 298 }, { x: 880, y: 298 }];
 const shelters = [{ x: 71, y: 206 }, { x: 929, y: 206 }];
 const upgradeCost = 2;
@@ -346,6 +348,11 @@ async function readBody(req) {
 
 const server = http.createServer(async (req, res) => {
   const route = req.url.split('?', 1)[0];
+  if (req.method === 'GET' && (route === '/icon.png' || route === '/manifest.webmanifest')) {
+    const isIcon = route === '/icon.png';
+    res.writeHead(200, { 'Content-Type': isIcon ? 'image/png' : 'application/manifest+json; charset=utf-8' });
+    return res.end(isIcon ? icon : manifest);
+  }
   if (req.method === 'GET' && route === '/three.min.js') {
     res.writeHead(200, { 'Content-Type': 'application/javascript', 'Cache-Control': 'public, max-age=86400' });
     return res.end(three);

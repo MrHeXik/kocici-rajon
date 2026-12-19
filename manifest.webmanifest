@@ -1,0 +1,13 @@
+{
+  "name": "Kočičí rajón 3D",
+  "short_name": "Kočičí rajón",
+  "lang": "cs",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "theme_color": "#161513",
+  "background_color": "#161513",
+  "icons": [{"src": "/icon.png", "sizes": "512x512", "type": "image/png"}]
+}

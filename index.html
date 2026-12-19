@@ -2,7 +2,13 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kočičí rajón">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/icon.png">
 <meta name="theme-color" content="#161513">
 <title>Kočičí rajón</title>
 <style>
@@ -94,7 +100,75 @@
   @media (max-width: 950px) { .layout { grid-template-columns: 1fr } .side { grid-template-columns: 1fr 1fr } }
   @media (max-width: 500px) { main { padding-top: 13px; width: 97% } header { padding-bottom: 10px } .score { padding: 6px 8px; gap: 4px } .score strong { font-size: 11px } .score b { font-size: 16px } .side { grid-template-columns: 1fr } .dialog { padding: 4px; gap: 5px } .dialog p { font-size: 12px } }
   @media (max-width: 500px) { .arena:has(#lobby:not([hidden])) { min-height: 220px } }
-  @media (pointer: coarse) { .touch { display: flex } }
+  .mobile-only, #panelAudio, #shade { display:none }
+  @media (pointer: coarse), (max-width: 700px) {
+    :root {
+      --left:max(12px,env(safe-area-inset-left));
+      --right:max(12px,env(safe-area-inset-right));
+      --bottom:max(14px,env(safe-area-inset-bottom));
+      --top:max(6px,env(safe-area-inset-top));
+    }
+    main { padding:var(--top) var(--right) var(--bottom) var(--left); width:100% }
+    .mobile-only { display:block }
+    .desktop-only, .controls > span:not(#hint) { display:none }
+    header { flex-wrap:wrap; gap:8px; padding:6px 0 }
+    .connection { gap:6px }
+    .connection button { min-height:38px }
+    .scoreboard { margin:8px 0 }
+    .arena:has(#lobby:not([hidden])) { min-height:290px }
+    .dialog input, .dialog select { font-size:16px }
+    .dialog { gap:9px; padding:6px }
+    .dialog p { font-size:14px }
+    .dialog h2 { font-size:25px }
+    .dialog .join-row * { min-height:44px }
+    #join-error:empty { display:none }
+    .layout { grid-template-columns:1fr }
+    .playing { overflow:hidden; overscroll-behavior:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
+    .playing .arena { position:fixed; inset:0; height:100dvh; border:0; border-radius:0 }
+    .playing main { padding:0 }
+    .playing .arena .veil { z-index:4 }
+    .playing canvas { width:100%; height:100% }
+    .playing .scoreboard { position:fixed; top:var(--top); left:50%; transform:translateX(-50%); z-index:2;
+      width:min(43%,390px); margin:0; gap:5px; pointer-events:none }
+    .playing .score { padding:4px 7px; border-radius:9px; gap:2px; justify-content:center }
+    .playing .score strong,.playing .score b::before,.playing .timer::before { display:none }
+    .playing .score b { font-size:15px }
+    .playing .score.mine b::after { content:' · ty'; font-size:10px }
+    .playing .meter i { height:4px }
+    .playing .timer { font-size:13px; background:#201b19de; padding:6px; border-radius:8px }
+    .playing .controls { position:fixed; z-index:2; top:calc(var(--top) + 40px); left:22%; right:22%; margin:0; justify-content:center; pointer-events:none }
+    #hint:not(:empty) { border-radius:9px; background:#201b19e8; padding:5px 9px; text-align:center }
+    .playing .touch { display:flex; position:fixed; inset:auto var(--right) var(--bottom) var(--left);
+      margin:0; flex-wrap:nowrap; align-items:end; z-index:3; pointer-events:none }
+    #stick, .touch button { pointer-events:auto; touch-action:none }
+    #stick { width:clamp(96px,32dvh,142px); aspect-ratio:1; border-radius:50%; border:2px solid #fff9;
+      background:radial-gradient(circle,#fff3 34%,#201c1a70 36%); display:grid; place-items:center }
+    #stick i { width:45%; aspect-ratio:1; background:#ffdf91; border-radius:50%; box-shadow:0 3px 8px #0006; pointer-events:none }
+    .directions { display:grid; grid-template-columns:repeat(2,clamp(61px,18dvh,80px)); gap:6px }
+    .touch button { padding:0; height:clamp(48px,15dvh,68px); border:2px solid #fff9; border-radius:19px;
+      background:#27201cdb; color:#fff5da; font-size:13px; box-shadow:0 2px 6px #0004 }
+    .touch button:last-child { grid-column:span 2; background:#963e30ef }
+    .touch button.held { background:var(--gold); color:#281d13 }
+    .playing header, .playing .side { display:none }
+    .playing #openShop { position:fixed; left:var(--left); top:calc(var(--top) + 43px); z-index:3; min-height:42px; font-size:13px }
+    .playing.drawer .side { display:flex; flex-direction:column; position:fixed; z-index:6; inset:0 0 0 auto; overflow:auto;
+      width:min(100%,360px); background:#171513; padding:var(--top) var(--right) var(--bottom) 14px; box-shadow:-16px 0 50px #0008 }
+    .playing.drawer .rules { order:3 }
+    .playing.drawer .touch, .playing.drawer #openShop { display:none }
+    .playing.drawer #shade { display:block; position:fixed; inset:0; background:#0005; z-index:5 }
+    #shade, #closeShop, #panelAudio { display:none }
+    .playing.drawer #closeShop { display:block; min-height:42px }
+    .playing.drawer #panelAudio { display:flex; justify-content:center }
+    .playing:has(#finish:not([hidden])) .touch, .playing:has(#finish:not([hidden])) #openShop { display:none }
+    .veil { overflow:auto; padding:16px }
+    @media (orientation:portrait) {
+      .playing .scoreboard { width:calc(100% - 32px) }
+      .playing #openShop { top:calc(var(--top) + 93px) }
+      .playing .controls { top:calc(var(--top) + 152px); left:10%; right:10% }
+      .directions { grid-template-columns:repeat(2, min(19vw,78px)) }
+      #stick { width:min(36vw,142px) }
+    }
+  }
 </style>
 </head>
 <body>
@@ -118,7 +192,8 @@
         <div class="veil" id="lobby">
           <form class="dialog" id="join">
             <h2>Vstup do arény</h2>
-            <p>Doběhni k soupeřově věci a podrž <strong>E</strong> pro čůrání nebo <strong>R</strong> pro kakání. Vyhraje tým, který označí všech pět soupeřových věcí současně.</p>
+            <p class="desktop-only">Doběhni k soupeřově věci a podrž <strong>E</strong> pro čůrání nebo <strong>R</strong> pro kakání. Vyhraje tým, který označí všech pět soupeřových věcí současně.</p>
+            <p class="mobile-only">Otoč telefon na šířku. Vlevo řídíš kočku, tažením po scéně otáčíš kameru. U věci podrž Čůrat nebo Kakat. Označ všech pět soupeřových věcí najednou.</p>
             <label class="difficulty" for="difficulty">Obtížnost bota
               <select id="difficulty">
                 <option value="easy">Lehká</option>
@@ -139,18 +214,22 @@
         <span class="status" id="hint" role="status"></span>
       </div>
       <div class="touch">
-        <div class="directions"><button data-key="ArrowLeft" aria-label="Doleva">←</button><button data-key="ArrowUp" aria-label="Nahoru">↑</button><button data-key="ArrowDown" aria-label="Dolů">↓</button><button data-key="ArrowRight" aria-label="Doprava">→</button></div>
+        <div id="stick" aria-label="Pohyb kočky"><i></i></div>
         <div class="directions"><button data-key="KeyE">Čůrat</button><button data-key="KeyR">Kakat</button><button data-key="KeyF">Kousnout</button></div>
       </div>
     </div>
-    <aside class="side" aria-label="Hráči a vylepšení">
+    <button class="mobile-only" id="openShop" hidden>Obchod ☰</button>
+    <div id="shade" hidden></div>
+    <aside class="side" id="panel" aria-label="Hráči a vylepšení">
+      <button id="closeShop" class="mobile-only" hidden>Zpět do hry</button>
+      <div id="panelAudio" class="connection" hidden></div>
       <details class="card rules" id="rules" open>
         <summary>Jak se hraje</summary>
         <ol>
-          <li>Jdi vpřed pomocí W nebo ↑. Otáčej se šipkami ← → nebo tažením po scéně. Na mapě jsi bílá tečka, voda je modrá.</li>
+          <li><span class="desktop-only">Jdi vpřed pomocí W nebo ↑. Otáčej se šipkami ← → nebo tažením po scéně. </span><span class="mobile-only">Levým palcem ovládej joystick a pravým táhni po scéně pro otočení kamery.</span> Na mapě jsi bílá tečka, voda je modrá.</li>
           <li>Každý tým brání pět věcí ve svém bytě. Vyhrajete, jakmile bude všech pět soupeřových věcí označených najednou.</li>
-          <li>U soupeřovy věci drž <strong>E</strong> pro čůrání (1 žeton) nebo <strong>R</strong> pro kakání (2 žetony). Kakání i jeho úklid trvají dvakrát déle. Pak se vrať ke své misce.</li>
-          <li>Stiskni <strong>F</strong> u soupeřovy kočky. Kousnutím obě přijdete o vodu a přerušíte označování. Vrať se k misce. Stejnou klávesou zaženeš soupeřovu uklízečku.</li>
+          <li>U soupeřovy věci podrž <strong>Čůrat<span class="desktop-only"> (E)</span></strong> za 1 žeton nebo <strong>Kakat<span class="desktop-only"> (R)</span></strong> za 2 žetony. Kakání i jeho úklid trvají dvakrát déle. Pak se vrať ke své misce.</li>
+          <li>U soupeřovy kočky stiskni <strong>Kousnout<span class="desktop-only"> (F)</span></strong>. Obě kočky přijdou o vodu a přeruší označování. Vrať se k misce. Kousnutím zaženeš i soupeřovu uklízečku.</li>
           <li>Za žetony si na vlastní polovině koupíš vylepšení na 20 sekund.</li>
         </ol>
       </details>
@@ -331,8 +410,9 @@ function playEvents(update) {
 }
 
 const scene = new THREE.Scene();
+const mobile = matchMedia('(pointer: coarse), (max-width: 700px)');
 const camera = new THREE.PerspectiveCamera(56, 1000 / 560, 2, 2600);
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile.matches, alpha: false });
 renderer.setSize(1000, 560, false);
 const sky = document.createElement('canvas');
 sky.width = 4;
@@ -359,17 +439,93 @@ const materials = new Map();
 const hud = byId('hud').getContext('2d');
 let yaw = 0;
 let previousFrame = performance.now();
-let dragging;
+let cameraPointer, lastTouchX;
+const stick = byId('stick');
+const joystick = { x: 0, y: 0, pointer: null };
+function stopStick() {
+  joystick.x = joystick.y = 0;
+  joystick.pointer = null;
+  stick.firstElementChild.style.transform = '';
+}
+function moveStick(event) {
+  if (event.pointerId !== joystick.pointer) return;
+  const rect = stick.getBoundingClientRect();
+  const radius = rect.width * .32;
+  const dx = event.clientX - rect.left - rect.width / 2;
+  const dy = event.clientY - rect.top - rect.height / 2;
+  const distance = Math.hypot(dx, dy);
+  const scale = distance < radius * .17 ? 0 : 1 / Math.max(distance, radius);
+  joystick.x = dx * scale;
+  joystick.y = dy * scale;
+  stick.firstElementChild.style.transform = 'translate(' + joystick.x * radius + 'px,' + joystick.y * radius + 'px)';
+}
+stick.onpointerdown = event => {
+  if (joystick.pointer !== null) return;
+  joystick.pointer = event.pointerId;
+  stick.setPointerCapture(event.pointerId);
+  moveStick(event);
+};
+stick.onpointermove = moveStick;
+stick.onlostpointercapture = stick.onpointerup = stick.onpointercancel = event => {
+  if (event.pointerId === joystick.pointer) stopStick();
+};
+function clearControls() {
+  keys.clear();
+  queuedBite = false;
+  stopStick();
+  cameraPointer = undefined;
+  document.querySelectorAll('.held').forEach(button => button.classList.remove('held'));
+}
+function togglePanel(open) {
+  clearControls();
+  document.body.classList.toggle('drawer', open);
+  byId('openShop').setAttribute('aria-expanded', String(open));
+}
+byId('openShop').onclick = () => togglePanel(true);
+byId('shade').onclick = byId('closeShop').onclick = () => togglePanel(false);
+const audioHome = byId('sound').parentElement;
+function layoutGame() {
+  const playing = mobile.matches && Boolean(token);
+  document.body.classList.toggle('playing', playing);
+  togglePanel(false);
+  for (const key of ['openShop','closeShop','panelAudio','shade']) byId(key).hidden = !playing;
+  const audioParent = playing ? byId('panelAudio') : audioHome;
+  audioParent.append(byId('sound'), byId('music'));
+}
+mobile.addEventListener('change', layoutGame);
+let viewWidth = 1000, viewHeight = 560, safeLeft = 0, safeRight = 0, safeTop = 0;
+function resizeArena() {
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  if (!width || !height) return;
+  const playing = document.body.classList.contains('playing');
+  const scale = playing ? Math.min(1.6, 1050 / Math.max(width,height)) : 1000 / width;
+  viewWidth = Math.round(width * scale);
+  viewHeight = Math.round(height * scale);
+  safeLeft = playing ? (parseFloat(getComputedStyle(byId('openShop')).left) || 12) * scale : 16;
+  safeRight = playing ? (parseFloat(getComputedStyle(document.querySelector('.touch')).right) || 12) * scale : 17;
+  safeTop = playing ? (parseFloat(getComputedStyle(document.querySelector('.scoreboard')).top) + (width < height ? 47 : 0)) * scale : 18;
+  renderer.setSize(viewWidth, viewHeight, false);
+  hud.canvas.width = viewWidth;
+  hud.canvas.height = viewHeight;
+  camera.aspect = width / height;
+  camera.fov = width < height ? 75 : 56;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resizeArena).observe(canvas);
 canvas.onpointerdown = event => {
+  if (cameraPointer !== undefined) return;
   canvas.setPointerCapture(event.pointerId);
-  dragging = event.clientX;
+  cameraPointer = event.pointerId;
+  lastTouchX = event.clientX;
 };
 canvas.onpointermove = event => {
-  if (dragging === undefined) return;
-  yaw += (event.clientX - dragging) * 5 / canvas.clientWidth;
-  dragging = event.clientX;
+  if (event.pointerId !== cameraPointer) return;
+  yaw += (event.clientX - lastTouchX) * 5 / canvas.clientWidth;
+  lastTouchX = event.clientX;
 };
-canvas.onlostpointercapture = () => { dragging = undefined; };
+canvas.onlostpointercapture = event => {
+  if (event.pointerId === cameraPointer) cameraPointer = undefined;
+};
 
 function group(x, z) {
   const model = new THREE.Group();
@@ -627,8 +783,8 @@ const point = new THREE.Vector3();
 function tag(x, y, z, title, tint, progress = 0) {
   point.set(x, y, z).project(camera);
   if (Math.abs(point.x) > 1 || Math.abs(point.y) > 1 || Math.abs(point.z) > 1) return;
-  const left = 500 + point.x * 500;
-  const top = 280 - point.y * 280;
+  const left = (1 + point.x) * viewWidth / 2;
+  const top = (1 - point.y) * viewHeight / 2;
   hud.font = 'bold 15px system-ui';
   hud.textAlign = 'center';
   const width = hud.measureText(title).width + 18;
@@ -643,7 +799,9 @@ function tag(x, y, z, title, tint, progress = 0) {
 
 function drawMap(me) {
   hud.save();
-  hud.translate(815, 20);
+  const mapScale = mobile.matches ? Math.min(.9, viewWidth / 750) : 1;
+  hud.translate(viewWidth - safeRight - 168 * mapScale, safeTop);
+  hud.scale(mapScale, mapScale);
   hud.fillStyle = '#272128dd';
   hud.beginPath();
   hud.roundRect(0, 0, 168, 95, 10);
@@ -721,7 +879,7 @@ function draw(time) {
     camera.lookAt(500, 0, 280);
   }
   camera.updateMatrixWorld();
-  hud.clearRect(0, 0, 1000, 560);
+  hud.clearRect(0, 0, viewWidth, viewHeight);
   for (const f of game.furniture) {
     if (!itemModels.has(f.id)) itemModels.set(f.id, buildItem(f));
     const model = itemModels.get(f.id);
@@ -754,6 +912,11 @@ function draw(time) {
       }
     }
     drawMap(me);
+    hud.save();
+    hud.translate(safeLeft, safeTop);
+    const statusScale = mobile.matches ? Math.min(.98, viewWidth / (viewWidth < viewHeight ? 540 : 850)) : 1;
+    hud.scale(statusScale, statusScale);
+    hud.translate(-16, -18);
     hud.fillStyle = '#211b19dc';
     hud.beginPath();
     hud.roundRect(16, 18, 207, 42, 12);
@@ -764,11 +927,12 @@ function draw(time) {
     hud.fillText('● ' + me.coins, 30, 45);
     hud.fillStyle = me.water ? '#9addff' : '#ffd4a6';
     hud.fillText(me.water ? 'Voda plná' : 'Zpět k misce', 88, 45);
+    hud.restore();
     if (time < rewardUntil) {
       hud.textAlign = 'center';
       hud.font = 'bold 23px system-ui';
       hud.fillStyle = '#382414';
-      hud.fillText(reward === 2 ? '+2 žetony' : '+1 žeton', 500, 94);
+      hud.fillText(reward === 2 ? '+2 žetony' : '+1 žeton', viewWidth / 2, safeTop + 112);
     }
   }
   renderer.render(scene, camera);
@@ -777,8 +941,8 @@ function draw(time) {
 requestAnimationFrame(draw);
 
 function movement() {
-  const forward = Number(active('ArrowUp', 'KeyW')) - Number(active('ArrowDown', 'KeyS'));
-  const side = Number(active('KeyD')) - Number(active('KeyA'));
+  const forward = Number(active('ArrowUp', 'KeyW')) - Number(active('ArrowDown', 'KeyS')) - joystick.y;
+  const side = Number(active('KeyD')) - Number(active('KeyA')) + joystick.x;
   const length = Math.hypot(forward, side) || 1;
   return {
     x: (Math.cos(yaw) * forward - Math.sin(yaw) * side) / length,
@@ -827,6 +991,7 @@ function render() {
     else if (!mine.water) hint = 'Doplň vodu doma.';
     else if (nearby) hint = nearby.kind + ' · podrž E pro čůrání nebo R pro kakání';
   }
+  if (mobile.matches) hint = hint.replace('F · ', '').replace('podrž E pro čůrání nebo R pro kakání', 'podrž Čůrat nebo Kakat');
   if (byId('hint').textContent !== hint) byId('hint').textContent = hint;
   const bot = game.players.find(p => p.bot);
   const botItems = bot ? [
@@ -862,6 +1027,7 @@ function render() {
     }
   }
   byId('finish').hidden = !mine || game.winner === null;
+  if (!byId('finish').hidden && document.body.classList.contains('drawer')) togglePanel(false);
   if (mine && game.winner !== null) {
     byId('result').textContent = game.winner === mine.team ? 'Vyhráli jste!' : 'Soupeř vyhrál!';
     byId('result-detail').textContent = teams[game.winner] + ' označily všech pět soupeřových věcí.';
@@ -912,6 +1078,7 @@ async function poll() {
     if (token !== currentToken) return;
     if (error.status === 410) {
       id = token = undefined;
+      layoutGame();
       updateMusicVolume();
       byId('lobby').hidden = false;
       byId('finish').hidden = true;
@@ -937,6 +1104,7 @@ byId('join').addEventListener('submit', async event => {
     yaw = game.players.find(p => p.id === id).team ? Math.PI - .24 : .24;
     keys.clear();
     byId('lobby').hidden = true;
+    layoutGame();
     byId('rules').open = false;
     render();
   } catch (error) {
@@ -951,10 +1119,12 @@ window.addEventListener('keydown', event => {
   keys.add(event.code);
 });
 window.addEventListener('keyup', event => keys.delete(event.code));
-window.addEventListener('blur', () => keys.clear());
+window.addEventListener('blur', clearControls);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearControls(); });
 window.addEventListener('pagehide', () => {
   if (token) navigator.sendBeacon('/leave', JSON.stringify({ token }));
   id = token = undefined;
+  layoutGame();
   updateMusicVolume();
   byId('lobby').hidden = false;
   byId('finish').hidden = true;
@@ -962,11 +1132,15 @@ window.addEventListener('pagehide', () => {
 for (const button of document.querySelectorAll('[data-key]')) {
   button.addEventListener('pointerdown', event => {
     button.setPointerCapture(event.pointerId);
+    button.classList.add('held');
     if (button.dataset.key === 'KeyF') queuedBite = true;
     keys.add(button.dataset.key);
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    button.addEventListener(type, () => keys.delete(button.dataset.key));
+    button.addEventListener(type, () => {
+      button.classList.remove('held');
+      keys.delete(button.dataset.key);
+    });
   }
 }
 for (const item of ['paw', 'bladder', 'cleaner']) byId(item).addEventListener('click', () => { queuedBuy = item; });
