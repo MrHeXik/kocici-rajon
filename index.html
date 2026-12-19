@@ -25,12 +25,28 @@
   .score.red { flex-direction: row-reverse; text-align: right }
   .score strong { flex: 1; font-size: 15px }
   .score b { font-size: 23px; white-space: nowrap }
+  .score { flex-wrap:wrap; gap:4px 8px; background:linear-gradient(115deg,#20352f,#24221e) }
+  .score.red { background:linear-gradient(245deg,#442922,#24221e) }
+  .score.mine { border-color:currentColor }
+  .score.mine strong::after { content:' · ty'; font-size:12px }
+  .meter { flex-basis:100%; display:flex; gap:4px }
+  .meter i { flex:1; height:6px; border-radius:4px; background:#ffffff20 }
+  .meter .on { background:currentColor }
+  .timer { text-align:center }
+  .timer::before { content:'ČAS'; display:block; font-size:10px; letter-spacing:1px; color:var(--muted) }
+  @media(min-width:700px) { .score b::before { content:'Označeno '; font-size:12px; font-weight:500 } }
+  .connection button { padding:6px 9px; font-size:12px; color:var(--gold); background:#332e26; border-color:#605440 }
+  .connection button[aria-pressed=false] { color:var(--muted); background:#24211d }
+  .connection button:hover:not(:disabled) { background:#463720 }
+  @media(max-width:550px) { .connection { flex-wrap:wrap; justify-content:end } .logo { display:none } }
   .green { color: var(--mint) }
   .red { color: var(--rose) }
   .timer { font-variant-numeric: tabular-nums; color: #e6d9c2; font-weight: 750 }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: 14px }
   .arena { position: relative; border: 1px solid #554639; border-radius: 16px; overflow: hidden; background: #2b221b }
   canvas { display: block; width: 100%; aspect-ratio: 1000 / 560 }
+  #hud { position:absolute; inset:0; pointer-events:none }
+  #arena { touch-action:none; cursor:grab }
   .veil { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px;
     background: #17130ede; backdrop-filter: blur(2px); text-align: center }
   [hidden] { display: none !important }
@@ -84,8 +100,11 @@
 <body>
 <main>
   <header>
-    <div class="identity"><span class="logo" aria-hidden="true">🐾</span><h1>Kočičí rajón</h1></div>
-    <div class="connection"><span id="dot" class="dot"></span><span id="connection">Připojování…</span></div>
+    <div class="identity"><span class="logo" aria-hidden="true">🐾</span><h1>Kočičí rajón 3D</h1></div>
+    <div class="connection"><span id="dot" class="dot"></span><span id="connection">Připojování…</span>
+      <button id="sound" aria-pressed="true">Zvuk zapnutý</button>
+      <button id="music" aria-pressed="true">♫ Hudba zapnutá</button>
+    </div>
   </header>
   <section class="scoreboard" aria-label="Skóre zápasu">
     <div class="score green"><strong>Mátové tlapky</strong><b id="score0">0 / 5</b></div>
@@ -95,7 +114,7 @@
   <div class="layout">
     <div>
       <section class="arena" aria-label="Herní aréna">
-        <canvas id="arena" width="1000" height="560" aria-label="Dva byty oddělené chodbou">2D kočičí aréna</canvas>
+        <canvas id="arena" width="1000" height="560" aria-label="Dva byty oddělené chodbou">3D kočičí aréna</canvas><canvas id="hud" width="1000" height="560" aria-hidden="true"></canvas>
         <div class="veil" id="lobby">
           <form class="dialog" id="join">
             <h2>Vstup do arény</h2>
@@ -116,7 +135,7 @@
         </div>
       </section>
       <div class="controls">
-        <span><kbd>WASD</kbd> <kbd>↑↓←→</kbd> pohyb</span><span><kbd>E</kbd> čůrat</span><span><kbd>R</kbd> kakat</span><span><kbd>F</kbd> kousnout</span>
+        <span><kbd>WASD</kbd> pohyb · <kbd>← →</kbd> nebo tažení myší pro otáčení</span><span><kbd>E</kbd> čůrat</span><span><kbd>R</kbd> kakat</span><span><kbd>F</kbd> kousnout</span>
         <span class="status" id="hint" role="status"></span>
       </div>
       <div class="touch">
@@ -128,14 +147,15 @@
       <details class="card rules" id="rules" open>
         <summary>Jak se hraje</summary>
         <ol>
+          <li>Jdi vpřed pomocí W nebo ↑. Otáčej se šipkami ← → nebo tažením po scéně. Na mapě jsi bílá tečka, voda je modrá.</li>
           <li>Každý tým brání pět věcí ve svém bytě. Vyhrajete, jakmile bude všech pět soupeřových věcí označených najednou.</li>
-          <li>U soupeřovy věci drž <strong>E</strong> pro čůrání nebo <strong>R</strong> pro kakání. Kakání i jeho úklid trvají dvakrát déle. Za označení dostaneš žeton a pak se vrať ke své misce.</li>
+          <li>U soupeřovy věci drž <strong>E</strong> pro čůrání (1 žeton) nebo <strong>R</strong> pro kakání (2 žetony). Kakání i jeho úklid trvají dvakrát déle. Pak se vrať ke své misce.</li>
           <li>Uklízečky věci postupně čistí. Klávesou <strong>F</strong> můžeš zahnat soupeřovu uklízečku nebo přerušit soupeře při označování.</li>
           <li>Za žetony si na vlastní polovině koupíš vylepšení na 20 sekund.</li>
         </ol>
       </details>
       <section class="card">
-        <div class="shop-title"><h2>Obchod</h2><span class="tokens">● <b id="coins">0</b> žetonů</span></div>
+        <div class="shop-title"><h2>Obchod</h2><span class="tokens">Žetony · <b id="coins">0</b></span></div>
         <button class="item" id="paw" disabled><span class="item-icon" aria-hidden="true">🐾</span><span><strong>Rychlá packa</strong><small>Rychlejší běh</small></span><output id="paw-cost">2 ●</output></button>
         <button class="item" id="bladder" disabled><span class="item-icon" aria-hidden="true">◆</span><span><strong>Super močák</strong><small>Rychlejší čůrání</small></span><output id="bladder-cost">2 ●</output></button>
         <button class="item" id="cleaner" disabled><span class="item-icon" aria-hidden="true">✦</span><span><strong>Týmová uklízečka</strong><small id="cleaner-level">Rychlejší úklid · 0 / 3</small></span><output id="cleaner-cost">2 ●</output></button>
@@ -145,10 +165,11 @@
     </aside>
   </div>
 </main>
+<script src="/three.min.js"></script>
 <script>
 const byId = id => document.getElementById(id);
 const canvas = byId('arena');
-const ctx = canvas.getContext('2d');
+
 const colors = ['#93e4bd', '#ffad95'];
 const teams = ['Mátové tlapky', 'Rezavé tlapky'];
 const difficultyLabels = { easy: 'Lehká', normal: 'Normální', hard: 'Těžká' };
@@ -157,246 +178,613 @@ const smooth = new Map();
 let game = { players: [], furniture: [], cleaners: [], winner: null, seconds: 0 };
 let id, token, queuedBuy, restart, queuedBite = false, polling = false;
 let rosterSignature = '';
-
-function box(x, y, w, h, radius, fill, stroke) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, radius);
-  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+const meters = [0, 1].map(team => {
+  const bar = document.createElement('span');
+  bar.className = 'meter';
+  for (let i = 0; i < 5; i++) bar.append(document.createElement('i'));
+  byId('score' + team).parentElement.append(bar);
+  return bar;
+});
+let audio, master, muted = false, nextStep = 0, nextAction = 0;
+let musicGain, musicEnabled = true, musicStep = 0, nextBeat = 0;
+// Eight bars in G major. Each slot is an eighth note, zero is a rest.
+const tune = [
+  [71, 0, 74, 76, 0, 74, 71, 0],
+  [69, 0, 67, 0, 0, 69, 71, 0],
+  [72, 0, 76, 79, 0, 76, 74, 72],
+  [71, 0, 0, 69, 0, 67, 0, 0],
+  [67, 71, 0, 74, 0, 76, 74, 0],
+  [72, 0, 71, 69, 0, 67, 0, 64],
+  [66, 0, 69, 72, 0, 71, 69, 0],
+  [67, 0, 0, 0, 62, 0, 66, 0]
+];
+const chords = [[43,50,59],[40,47,55],[36,43,52],[43,50,59],
+  [40,47,55],[36,43,52],[38,45,54],[43,50,59]];
+function updateMusicVolume() {
+  if (!musicGain) return;
+  const playing = musicEnabled && !muted && token && !document.hidden && game.winner === null;
+  musicGain.gain.setTargetAtTime(playing ? .17 : 0, audio.currentTime, .045);
 }
-function ellipse(x, y, w, h, fill) {
-  ctx.beginPath();
-  ctx.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
-  ctx.fillStyle = fill;
-  ctx.fill();
-}
-function label(value, x, y, size, color, weight = 700) {
-  ctx.font = weight + ' ' + size + 'px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = color;
-  ctx.fillText(value, x, y);
-}
-function line(points, color, width) {
-  ctx.beginPath();
-  ctx.moveTo(...points[0]);
-  points.slice(1).forEach(point => ctx.lineTo(...point));
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.stroke();
-}
-
-function floor() {
-  box(0, 0, 1000, 560, 0, '#30251e');
-  for (const [x, hue] of [[32, 'green'], [531, 'red']]) {
-    const green = hue === 'green';
-    const wall = green ? '#25423a' : '#613d36';
-    const rug = green ? '#2c6052' : '#814e48';
-    const edge = green ? '#518d75' : '#b67564';
-    box(x - 5, 25, 447, 506, 20, '#1b1916');
-    box(x, 26, 437, 498, 16, green ? '#3d5243' : '#705044', edge);
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(x, 26, 437, 498, 16);
-    ctx.clip();
-    for (let row = 0; row < 17; row++) {
-      for (let col = -1; col < 5; col++) {
-        box(x + col * 114 + (row % 2) * 55, 30 + row * 31, 112, 29, 2, (row + 3 * col) % 4 === 1 ? '#ffffff09' : '#16130f12');
-      }
+function scheduleMusic() {
+  if (!audio || audio.state !== 'running' || muted || !musicEnabled ||
+      !token || document.hidden || game.winner !== null) return;
+  const now = audio.currentTime;
+  if (nextBeat < now) nextBeat = now + .03;
+  while (nextBeat < now + .18) {
+    const bar = Math.floor(musicStep / 8);
+    const slot = musicStep % 8;
+    const chord = chords[bar];
+    const play = (pitch, duration, level, type) => {
+      const hz = 440 * 2 ** ((pitch - 69) / 12);
+      note(hz, hz, duration, level, nextBeat - now, type, musicGain);
+    };
+    const pitch = tune[bar][slot];
+    if (pitch) play(pitch, .54, .38, 'triangle');
+    if (slot % 4 === 0) play(chord[slot / 4], .64, .48, 'sine');
+    if (slot % 4 === 2) {
+      play(chord[1] + 12, .28, .18, 'sine');
+      play(chord[2] + 12, .25, .14, 'sine');
     }
-    box(x + 43, 74, 351, 379, 25, rug, edge);
-    box(x + 52, 83, 333, 361, 20, null, '#ffffff28');
-    for (let row = 0; row < 7; row++) {
-      for (let col = 0; col < 6; col++) {
-        const cx = x + 81 + col * 55, cy = 104 + row * 53;
-        line([[cx - 7, cy], [cx, cy - 6], [cx + 7, cy], [cx, cy + 6], [cx - 7, cy]], '#ffffff12', 1);
-      }
+    nextBeat += 30 / 108 * (slot % 2 ? .88 : 1.12);
+    musicStep = (musicStep + 1) % (tune.length * 8);
+  }
+}
+document.addEventListener('visibilitychange', updateMusicVolume);
+let rewardUntil = 0, reward = 0;
+function enableAudio() {
+  if (!window.AudioContext) return;
+  if (!audio) {
+    audio = new AudioContext();
+    master = audio.createGain();
+    const limiter = audio.createDynamicsCompressor();
+    limiter.threshold.value = -12;
+    limiter.ratio.value = 5;
+    limiter.connect(audio.destination);
+    master.connect(limiter);
+    musicGain = audio.createGain();
+    musicGain.gain.value = 0;
+    musicGain.connect(limiter);
+    setInterval(scheduleMusic, 60);
+  }
+  master.gain.value = muted ? 0 : .72;
+  updateMusicVolume();
+  if (!muted) audio.resume().catch(() => {});
+}
+function note(from, to, length, volume, delay = 0, type = 'sine', output = master) {
+  if (!audio || muted || audio.state !== 'running') return;
+  const start = audio.currentTime + delay;
+  const oscillator = audio.createOscillator();
+  const gain = audio.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(from, start);
+  oscillator.frequency.exponentialRampToValueAtTime(to, start + length);
+  gain.gain.setValueAtTime(.0001, start);
+  gain.gain.linearRampToValueAtTime(volume, start + .009);
+  gain.gain.exponentialRampToValueAtTime(.0001, start + length);
+  oscillator.connect(gain).connect(output);
+  oscillator.start(start);
+  oscillator.stop(start + length);
+}
+byId('music').onclick = () => {
+  musicEnabled = !musicEnabled;
+  byId('music').textContent = musicEnabled ? '♫ Hudba zapnutá' : '♫ Hudba vypnutá';
+  byId('music').setAttribute('aria-pressed', String(musicEnabled));
+  enableAudio();
+};
+byId('sound').onclick = () => {
+  muted = !muted;
+  byId('sound').textContent = muted ? 'Zvuk vypnutý' : 'Zvuk zapnutý';
+  byId('sound').setAttribute('aria-pressed', String(!muted));
+  enableAudio();
+  note(520, 790, .18, .4);
+};
+function playEvents(update) {
+  const me = update.players.find(p => p.id === id);
+  const before = game.players.find(p => p.id === id);
+  if (!me || !before) return;
+  const now = performance.now();
+  if (me.score > before.score) {
+    reward = me.coins - before.coins;
+    rewardUntil = now + 1300;
+    note(880, 910, .18, .45);
+    note(1320, 1340, .28, .4, .09);
+    if (reward === 2) note(1760, 1780, .26, .3, .18);
+  } else if (me.coins < before.coins && game.winner === null) {
+    note(440, 660, .15, .4);
+    note(660, 990, .2, .4, .11);
+  }
+  if (me.bitten && !before.bitten) {
+    note(520, 900, .1, .6, 0, 'triangle');
+    note(890, 260, .32, .55, .08, 'triangle');
+  }
+  const rival = 1 - me.team;
+  if (update.cleaners[rival].mode === 'fleeing' && game.cleaners[rival].mode !== 'fleeing') {
+    note(340, 85, .12, .5, 0, 'triangle');
+    note(510, 160, .13, .32, .09, 'triangle');
+  }
+  if (game.winner === null && update.furniture.some(f => !f.marked && game.furniture[f.id].marked)) {
+    note(650, 400, .15, .24);
+    note(400, 250, .19, .23, .1);
+  }
+  if (me.water && !before.water && game.winner === null) {
+    for (let i = 0; i < 3; i++) note(290 + i * 75, 710, .14, .45, i * .1);
+  }
+  if (me.action && now >= nextAction) {
+    if (me.action === 'pee') {
+      note(960 + Math.random() * 400, 440, .14, .14);
+      note(540, 770, .12, .09, .04);
+    } else {
+      note(150, 48, .24, .54, 0, 'triangle');
+      note(96, 42, .16, .32, .1);
     }
-    box(x, 26, 437, 30, 0, wall);
-    box(x, 515, 437, 9, 0, wall);
-    ctx.restore();
-    label(green ? 'MÁTOVÝ BYT' : 'REZAVÝ BYT', x + 218, 47, 13, green ? '#abe6c9' : '#ffc4b3', 850);
-    for (const dx of [18, 419]) {
-      for (const y of [83, 480]) {
-        box(x + dx - 10, y, 20, 23, 4, '#242b25', edge);
-        box(x + dx - 7, y + 3, 14, 14, 2, green ? '#70988a' : '#a17962');
+    nextAction = now + (me.action === 'pee' ? 85 : 390);
+  }
+  if (me.moving && now >= nextStep) {
+    note(170, 58, .1, .24);
+    note(380, 125, .055, .09, .018, 'triangle');
+    nextStep = now + (me.pawSeconds ? 125 : 180);
+  }
+  if (update.winner !== null && game.winner === null) {
+    const melody = update.winner === me.team ? [392,494,587,784] : [392,330,294,196];
+    melody.forEach((f, i) => note(f, f, .47, .55, i * .17, 'triangle'));
+  }
+}
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(56, 1000 / 560, 2, 2600);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+renderer.setSize(1000, 560, false);
+const sky = document.createElement('canvas');
+sky.width = 4;
+sky.height = 512;
+const skyPaint = sky.getContext('2d');
+const gradient = skyPaint.createLinearGradient(0, 0, 0, 512);
+gradient.addColorStop(0, '#74c8ee');
+gradient.addColorStop(.38, '#ffefcb');
+gradient.addColorStop(1, '#fff3d4');
+skyPaint.fillStyle = gradient;
+skyPaint.fillRect(0, 0, 4, 512);
+scene.background = new THREE.CanvasTexture(sky);
+scene.background.colorSpace = THREE.SRGBColorSpace;
+scene.fog = new THREE.Fog('#c8e8ed', 650, 1550);
+scene.add(new THREE.HemisphereLight(0xfff8ed, 0xc3b9ae, 2.1));
+const sun = new THREE.DirectionalLight(0xffefd7, 1.8);
+sun.position.set(-350, 600, 270);
+scene.add(sun);
+const cube = new THREE.BoxGeometry();
+const ball = new THREE.SphereGeometry(0.5, 10, 7);
+const cone = new THREE.ConeGeometry(0.5, 1, 5);
+const drum = new THREE.CylinderGeometry(0.5, 0.5, 1, 14);
+const materials = new Map();
+const hud = byId('hud').getContext('2d');
+let yaw = 0;
+let previousFrame = performance.now();
+let dragging;
+canvas.onpointerdown = event => {
+  canvas.setPointerCapture(event.pointerId);
+  dragging = event.clientX;
+};
+canvas.onpointermove = event => {
+  if (dragging === undefined) return;
+  yaw += (event.clientX - dragging) * 5 / canvas.clientWidth;
+  dragging = event.clientX;
+};
+canvas.onlostpointercapture = () => { dragging = undefined; };
+
+function group(x, z) {
+  const model = new THREE.Group();
+  model.position.set(x, 0, z);
+  scene.add(model);
+  return model;
+}
+
+function part(parent, color, x, y, z, width, height, depth, shape = cube) {
+  if (!materials.has(color)) materials.set(color, new THREE.MeshLambertMaterial({ color }));
+  const mesh = new THREE.Mesh(shape, materials.get(color));
+  mesh.position.set(x, y, z);
+  mesh.scale.set(width, height, depth);
+  parent.add(mesh);
+  return mesh;
+}
+
+const wood = '#975d40';
+const cream = '#fff0d6';
+const dark = '#453540';
+const accents = ['#238675', '#c15844'];
+const bases = [120, 880];
+const shadeCanvas = document.createElement('canvas');
+shadeCanvas.width = shadeCanvas.height = 64;
+const shadePaint = shadeCanvas.getContext('2d');
+const shade = shadePaint.createRadialGradient(32,32,1,32,32,32);
+shade.addColorStop(0, '#32192788');
+shade.addColorStop(.55, '#32192755');
+shade.addColorStop(1, '#32192700');
+shadePaint.fillStyle = shade;
+shadePaint.fillRect(0,0,64,64);
+const shadowMaterial = new THREE.MeshBasicMaterial({
+  map: new THREE.CanvasTexture(shadeCanvas), transparent: true, depthWrite: false
+});
+const plane = new THREE.PlaneGeometry();
+const ripples = [];
+const streamers = [];
+const rippleShape = new THREE.RingGeometry(.87, 1, 24);
+const rippleMaterial = new THREE.MeshBasicMaterial({ color: '#baf5ff', transparent: true, opacity: .76 });
+function rugPattern(floor, team) {
+  const cloth = document.createElement('canvas');
+  cloth.width = cloth.height = 512;
+  const brush = cloth.getContext('2d');
+  brush.fillStyle = team ? '#e89479' : '#63bea5';
+  brush.fillRect(0, 0, 512, 512);
+  brush.fillStyle = '#fff6df22';
+  for (let row = 0; row < 7; row++) {
+    for (let col = 0; col < 6; col++) {
+      brush.save();
+      brush.translate(52 + col * 78 + (row % 2) * 18, 68 + row * 63);
+      brush.rotate((row % 2 ? 1 : -1) * .32);
+      brush.beginPath();
+      brush.ellipse(0, 5, 11, 8, 0, 0, Math.PI * 2);
+      brush.fill();
+      for (const x of [-12, -4, 4, 12]) {
+        brush.beginPath();
+        brush.ellipse(x, Math.abs(x) - 14, 3.4, 4.6, x * .03, 0, Math.PI * 2);
+        brush.fill();
       }
+      brush.restore();
     }
-    const bx = green ? 120 : 880;
-    box(bx - 37, 275, 74, 47, 10, wall, edge);
-    ellipse(bx, 291, 15, 8, '#22414a');
-    ellipse(bx, 289, 13, 6, '#88d5ed');
-    ellipse(bx + 3, 288, 6, 2, '#c6edf5');
-    label('VODA', bx, 313, 11, '#c6edf5', 850);
-    const sx = green ? 71 : 929;
-    box(sx - 24, 178, 48, 47, 8, '#261f1a', edge);
-    box(sx - 17, 184, 34, 36, 5, green ? '#34594e' : '#744940');
-    label('ÚKRYT', sx, 238, 9, colors[green ? 0 : 1], 800);
   }
-  for (let y = 31; y < 520; y += 24) {
-    box(483, y, 34, 21, 3, y % 48 === 31 ? '#413229' : '#392c24');
-  }
-  label('↔', 500, 301, 25, '#d3b694', 700);
+  const texture = new THREE.CanvasTexture(cloth);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const carpet = new THREE.Mesh(plane, new THREE.MeshLambertMaterial({ map: texture }));
+  carpet.rotation.x = -Math.PI / 2;
+  carpet.position.y = 2;
+  carpet.scale.set(344, 380, 1);
+  floor.add(carpet);
 }
-
-const backdrop = document.createElement('canvas');
-backdrop.width = canvas.width;
-backdrop.height = canvas.height;
-floor();
-backdrop.getContext('2d').drawImage(canvas, 0, 0);
-
-function furniture(item) {
-  const { x, y, kind, marked, markKind, team } = item;
-  const accent = team ? '#cf7e6c' : '#69a78b';
-  const dark = team ? '#633732' : '#335b4d';
-  const light = team ? '#f0a894' : '#a5d6b7';
-  const width = kind === 'gauč' ? 50 : 34;
-  ellipse(x, y + 11, width + 5, 26, '#15120b55');
-  ellipse(x, y + 10, width, 22, marked ? '#d99f4d65' : '#eed5a53a');
-  if (kind === 'gauč') {
-    box(x - 45, y - 25, 90, 52, 12, dark, '#24241c');
-    box(x - 37, y - 25, 74, 17, 7, accent, dark);
-    box(x - 35, y - 8, 34, 25, 5, accent, dark);
-    box(x + 1, y - 8, 34, 25, 5, accent, dark);
-    for (const dx of [-45, 33]) box(x + dx, y - 15, 12, 35, 5, light, dark);
-  } else if (kind === 'pelíšek') {
-    ellipse(x, y - 3, 34, 27, dark);
-    ellipse(x, y - 8, 32, 24, light);
-    ellipse(x, y - 9, 23, 16, accent);
-    line([[x - 8, y - 7], [x, y - 2], [x + 8, y - 7]], dark, 2);
-  } else if (kind === 'květina') {
-    box(x - 17, y - 7, 34, 27, 8, '#b2714e', '#633c2b');
-    ellipse(x, y - 7, 16, 8, '#493728');
-    line([[x, y - 8], [x, y - 33]], '#82b06d', 4);
-    ellipse(x - 9, y - 25, 12, 7, '#6d9d65');
-    ellipse(x + 10, y - 37, 13, 7, '#a2c777');
-    ellipse(x - 3, y - 41, 9, 12, '#7baf67');
-  } else if (kind === 'stolek') {
-    for (const dx of [-23, 18]) box(x + dx, y + 4, 6, 20, 2, '#4d3023');
-    box(x - 30, y - 25, 60, 42, 9, '#a67850', '#57392b');
-    box(x - 25, y - 20, 50, 29, 7, '#c59462');
-    box(x - 15, y - 14, 21, 17, 3, dark);
-    ellipse(x + 13, y - 7, 6, 6, '#f1dcb7');
-  } else {
-    box(x - 26, y - 4, 52, 29, 8, dark, '#382d25');
-    box(x - 7, y - 41, 14, 50, 5, '#b68c5c', '#765439');
-    for (let yy = -25; yy < 7; yy += 6) line([[x - 6, y + yy], [x + 6, y + yy - 3]], '#e4be83', 2);
-    box(x - 24, y - 47, 48, 17, 6, accent, dark);
-  }
-  box(x - 39, y + 32, 78, 20, 7, '#211c17dd');
-  label(kind, x + (marked ? -5 : 0), y + 46, 12, marked ? '#ffdb8a' : '#fff1db');
-  if (markKind === 'poop') {
-    ellipse(x + 27, y + 44, 7, 4, '#a9693e');
-    ellipse(x + 27, y + 41, 5, 3, '#c08957');
-    ellipse(x + 28, y + 39, 3, 2, '#d4a36f');
-  } else if (marked) {
-    label('✓', x + 28, y + 46, 12, '#ffdb8a', 900);
+function shadow(parent, width, depth) {
+  const mesh = new THREE.Mesh(plane, shadowMaterial);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.scale.set(width, depth, 1);
+  mesh.position.set(4, 2.4, -3);
+  parent.add(mesh);
+}
+part(scene, '#92bca4', 500, -18, 280, 3300, 20, 3300);
+for (let i = 0; i < 32; i++) {
+  const angle = 2 * Math.PI * i / 32;
+  const x = 500 + Math.cos(angle) * (790 + i % 3 * 70);
+  const z = 280 + Math.sin(angle) * (630 + i % 4 * 50);
+  const height = 114 + i % 5 * 31;
+  part(scene, '#956e51', x, 30, z, 23, 86, 23, drum);
+  part(scene, i % 2 ? '#579d7d' : '#74ad70', x, height * .54, z, 161, height, 161, cone);
+  part(scene, i % 2 ? '#79b88a' : '#9bc769', x, height * .86, z, 116, height * .74, 116, cone);
+  if (i % 4 === 0) {
+    for (let k = -1; k <= 1; k++) {
+      part(scene, '#fff9ee', x + k * 65, 295 + i % 3 * 40, z, 150, k ? 60 : 100, 145, ball);
+    }
   }
 }
+for (const team of [0, 1]) {
+  const center = 260 + 480 * team;
+  const floor = group(center, 280);
+  const trim = accents[team];
+  part(floor, wood, 0, -6, 0, 480, 10, 500);
+  for (let i = 0; i < 14; i++) {
+    part(floor, i % 2 ? '#ecc494' : '#f5cfa2', 0, -1, i * 35 - 227.5, 479, 2, 34);
+  }
+  part(floor, trim, 0, 0.4, 0, 376, 1, 411);
+  part(floor, colors[team], 0, 1, 0, 358, 1, 394);
+  rugPattern(floor, team);
+  for (const sign of [-1, 1]) {
+    part(floor, cream, sign * 157, 2.1, 0, 2, .15, 351);
+    part(floor, cream, 0, 2.1, sign * 175, 316, .15, 2);
+    for (let x = -140; x <= 140; x += 35) {
+      part(floor, colors[team], x, 2.2, sign * 157, 11, .2, 11).rotation.y = Math.PI / 4;
+    }
+  }
+  for (const z of [-250, 250]) {
+    for (const x of [-195, 195]) {
+      part(floor, wood, x, 54, z, 5, 108, 5);
+      part(floor, '#ffcb58', x, 110, z, 10, 10, 10, ball);
+    }
+    for (let i = 0; i < 13; i++) {
+      const height = 100 - 22 * Math.sin(Math.PI * i / 12);
+      const flag = part(floor, [trim, cream, '#ffbd47'][i % 3], (i - 6) * 30, height - 11, z, 26, 28, 3, cone);
+      flag.rotation.z = Math.PI;
+      streamers.push(flag);
+    }
+    for (let i = 0; i < 12; i++) {
+      const y1 = 100 - 22 * Math.sin(Math.PI * i / 12);
+      const y2 = 100 - 22 * Math.sin(Math.PI * (i + 1) / 12);
+      part(floor, wood, (i - 5.5) * 30, (y1 + y2) / 2 + 3, z, 32, 1.5, 1.5).rotation.z = Math.atan2(y2 - y1, 30);
+    }
+    part(floor, trim, 0, 5, z, 480, 10, 9);
+    for (const x of [-200, -100, 0, 100, 200]) {
+      part(floor, cream, x, 16, z, 10, 34, 10);
+    }
+    part(floor, cream, 0, 27, z, 480, 5, 6);
+  }
+  const edge = team ? 235 : -235;
+  part(floor, trim, edge, 6, 0, 10, 12, 500);
+  const bowl = group(bases[team], 298);
+  shadow(bowl, 79, 68);
+  part(bowl, cream, 0, 5, 0, 53, 10, 53, drum);
+  part(bowl, '#26abe1', 0, 11, 0, 43, 3, 43, drum);
+  part(bowl, trim, 0, 6, 0, 54, 4, 54, drum);
+  const ripple = new THREE.Mesh(rippleShape, rippleMaterial);
+  ripple.rotation.x = -Math.PI / 2;
+  ripple.position.y = 12.7;
+  bowl.add(ripple);
+  ripples.push(ripple);
+  const shelter = group(team ? 929 : 71, 206);
+  part(shelter, wood, 0, 21, 0, 42, 42, 46);
+  part(shelter, dark, team ? -22 : 22, 16, 0, 2, 32, 24);
+  part(shelter, trim, 0, 53, 0, 72, 30, 72, cone);
+  shadow(shelter, 84, 76);
+  part(shelter, cream, 0, 41, 0, 48, 4, 49);
+}
+part(scene, cream, 500, 0.6, 280, 6, 1, 490);
 
-function cat(player, time, x, y) {
-  const main = colors[player.team];
-  const dark = player.team ? '#ae5a44' : '#3f876f';
-  const bounce = player.moving ? Math.sin(time / 55) * 2 : 0;
-  ellipse(x, y + 8, 23, 10, '#120e0a70');
-  if (player.id === id) {
-    ctx.beginPath();
-    ctx.ellipse(x, y + 6, 25, 14, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = '#ffdb82';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
+function buildItem(item) {
+  const model = group(item.x, item.y);
+  const trim = accents[item.team];
+  shadow(model, item.kind === 'gauč' ? 139 : 96, 86);
+  switch (item.kind) {
+    case 'gauč':
+      part(model, trim, 0, 14, 0, 90, 22, 47);
+      part(model, trim, 0, 32, -19, 90, 32, 12);
+      for (const side of [-1, 1]) {
+        part(model, side < 0 ? '#ffc155' : colors[item.team], side * 24, 39, -5, 20, 19, 10).rotation.z = side * .14;
+        part(model, cream, side * 18, 26, 4, 35, 7, 32);
+        part(model, trim, side * 41, 28, 4, 10, 20, 40);
+      }
+      break;
+    case 'stolek':
+      for (const x of [-21, 21]) for (const z of [-16, 16]) part(model, wood, x, 17, z, 5, 32, 5);
+      part(model, '#b4774c', 0, 34, 0, 59, 6, 46);
+      part(model, '#455f8a', 5, 40, 4, 22, 6, 16);
+      part(model, cream, -15, 43, -6, 10, 12, 10, drum);
+      break;
+    case 'květina':
+      part(model, '#c46e47', 0, 17, 0, 39, 31, 39, drum);
+      part(model, '#e8965a', 0, 32, 0, 46, 8, 46, drum);
+      for (let i = -2; i <= 2; i++) {
+        part(model, i % 2 ? '#5d9743' : '#91bc45', i * 9, 52, i % 2 * 10, 18, 46, 17, ball).rotation.z = -i * .45;
+      }
+      break;
+    case 'pelíšek':
+      part(model, trim, 0, 11, 0, 68, 18, 57, drum);
+      part(model, cream, 0, 20, 0, 57, 14, 47, ball);
+      part(model, '#ffb943', 12, 30, 0, 15, 15, 15, ball);
+      break;
+    default:
+      part(model, wood, 0, 6, 0, 48, 9, 42);
+      part(model, '#dfae72', 0, 37, 0, 17, 57, 17, drum);
+      part(model, trim, 0, 67, 0, 49, 9, 42);
+      part(model, '#ffd277', 16, 49, 0, 10, 10, 10, ball);
   }
-  ctx.save();
-  ctx.translate(x, y + bounce);
-  ctx.scale(player.face, 1);
-  ctx.beginPath();
-  ctx.moveTo(-12, -6);
-  ctx.quadraticCurveTo(-31, -8, -29, -23 + Math.sin(time / 190) * 3);
-  ctx.strokeStyle = dark;
-  ctx.lineWidth = 7;
-  ctx.stroke();
-  ellipse(-4, -5, 18, 12, dark);
-  ellipse(-5, -8, 16, 10, main);
-  ellipse(-12, 3, 5, 5, main);
-  ellipse(8, 3, 5, 5, main);
-  ctx.beginPath();
-  ctx.moveTo(-1, -22); ctx.lineTo(1, -36); ctx.lineTo(11, -27);
-  ctx.lineTo(18, -28); ctx.lineTo(26, -35); ctx.lineTo(27, -20);
-  ctx.closePath();
-  ctx.fillStyle = dark;
-  ctx.fill();
-  ellipse(13, -17, 16, 13, main);
-  ellipse(10, -18, 1.9, 3.1, '#26201a');
-  ellipse(21, -18, 1.9, 3.1, '#26201a');
-  ellipse(17, -12, 2.8, 1.6, '#ad625a');
-  ctx.restore();
-  const name = player.name + (player.id === id ? ' • ty' : '');
-  ctx.font = '700 12px system-ui';
-  const width = ctx.measureText(name).width + 14;
-  box(x - width / 2, y + 18, width, 19, 6, '#201a16eb');
-  label(name, x, y + 32, 12, main);
-  if (player.progress > 0) {
-    box(x - 25, y - 48, 50, 6, 3, '#241a13');
-    box(x - 24, y - 47, 48 * player.progress, 4, 2, player.action === 'poop' ? '#e4a775' : '#ffce67');
-  } else if (player.bitten) {
-    label('!', x, y - 40, 19, '#ffbc80', 900);
-  }
+  return model;
 }
 
-function drawCleaner(cleaner, time, x, y) {
-  if (cleaner.mode === 'hidden') {
-    label('Zz', x, y + 1, 15, colors[cleaner.team], 900);
-    return;
+function actor(p) {
+  const model = group(p.x, p.y);
+  const fur = colors[p.team];
+  const stripe = accents[p.team];
+  shadow(model, 66, 47);
+  if (p.mode) {
+    part(model, stripe, 0, 22, 0, 21, 35, 20);
+    part(model, '#f2be94', 0, 48, 0, 22, 23, 22, ball);
+    part(model, wood, 0, 55, 0, 23, 12, 23, ball);
+    part(model, wood, -9, 60, 0, 13, 13, 13, ball);
+    for (const side of [-1, 1]) {
+      part(model, dark, 10, 48, side * 4, 3, 4, 3, ball);
+      part(model, '#f2be94', 7, 29, side * 12, 16, 7, 7, ball);
+      part(model, dark, 2, 5, side * 6, 15, 7, 8, ball);
+    }
+    part(model, cream, 10, 24, 0, 4, 21, 16);
+    part(model, wood, 16, 23, 13, 3, 42, 3);
+    part(model, '#ffbf52', 16, 6, 13, 10, 8, 19);
+    return model;
   }
-  const accent = colors[cleaner.team];
-  const working = cleaner.mode === 'cleaning';
-  ellipse(x, y + 7, 17, 7, '#21170a75');
-  box(x - 9, y - 15, 18, 19, 5, accent, '#45342b');
-  box(x - 6, y - 9, 12, 12, 3, '#fcf2d8');
-  ellipse(x, y - 20, 7, 8, '#f2c99e');
-  ellipse(x, y - 25, 8, 4, '#674336');
-  const sway = working ? Math.sin(time / 95) * 5 : 0;
-  line([[x + 10, y - 17], [x + 19 + sway, y + 4]], '#e4be8c', 3);
-  box(x + 13 + sway, y + 2, 14, 5, 2, '#d7a769');
-  box(x - 34, y + 12, 68, 16, 5, '#251e19e8');
-  label(cleaner.mode === 'fleeing' ? 'Utíká!' : 'Uklízečka', x, y + 23, 10, accent);
-  if (working) {
-    box(x - 19, y - 36, 38, 5, 2, '#241a13');
-    box(x - 19, y - 36, 38 * cleaner.progress, 5, 2, '#acebfa');
+  const body = new THREE.Group();
+  model.add(body);
+  model.body = body;
+  part(body, fur, 0, 18, 0, 39, 25, 24, ball);
+  const scarf = p.team ? '#88384b' : '#136b68';
+  part(body, scarf, 7, 23, 0, 31, 6, 31, drum).rotation.z = -.25;
+  part(body, '#ffca45', -8, 25, 0, 7, 7, 7, ball);
+  for (const side of [-1, 1]) {
+    part(body, scarf, -9, 25, side * 6, 9, 8, 12, ball).rotation.x = side * .35;
   }
+  part(body, fur, 17, 29, 0, 34, 32, 36, ball);
+  for (const z of [-7, 0, 7]) part(body, stripe, 12, 41, z, 15, 7, 4, ball);
+  for (const x of [-10, -3, 4]) part(body, stripe, x, 27, 0, 4, 6, 17, ball);
+  part(body, '#ffbf40', 12, 13, 0, 7, 7, 7, ball);
+  model.legs = [];
+  for (const side of [-1, 1]) {
+    part(body, stripe, 16, 46, side * 10, 16, 18, 15, cone);
+    part(body, '#ffb3af', 20, 45, side * 10, 6, 10, 6, cone);
+    part(body, dark, 31, 30, side * 7, 3, 6, 4, ball);
+    part(body, cream, 32.5, 31, side * 7, 1.5, 1.5, 1.5, ball);
+    for (const slope of [-1, 1]) {
+      part(body, cream, 30, 23, side * 13, .7, .7, 16).rotation.x = slope * .14;
+    }
+    part(body, cream, 30, 23, side * 4, 7, 8, 10, ball);
+    for (const x of [-11, 11]) model.legs.push(part(body, cream, x, 9, side * 7, 8, 13, 8));
+  }
+  part(body, '#ca625d', 34, 25, 0, 3, 4, 5, ball);
+  model.tail = new THREE.Group();
+  model.tail.position.set(-15, 18, 0);
+  model.tail.rotation.z = .24;
+  body.add(model.tail);
+  part(model.tail, stripe, -7, 9, 0, 7, 25, 7).rotation.z = .6;
+  part(model.tail, fur, -14, 24, 0, 8, 16, 8, drum);
+  part(model.tail, stripe, -14, 25, 0, 8.3, 4, 8.3, drum);
+  part(model.tail, cream, -14, 32, 0, 8, 9, 8, ball);
+  return model;
+}
+
+const itemModels = new Map();
+const point = new THREE.Vector3();
+function tag(x, y, z, title, tint, progress = 0) {
+  point.set(x, y, z).project(camera);
+  if (Math.abs(point.x) > 1 || Math.abs(point.y) > 1 || Math.abs(point.z) > 1) return;
+  const left = 500 + point.x * 500;
+  const top = 280 - point.y * 280;
+  hud.font = 'bold 15px system-ui';
+  hud.textAlign = 'center';
+  const width = hud.measureText(title).width + 18;
+  hud.fillStyle = '#211b19df';
+  hud.beginPath();
+  hud.roundRect(left - width / 2, top - 13, width, 25, 7);
+  hud.fill();
+  hud.fillStyle = tint;
+  hud.fillText(title, left, top + 5);
+  if (progress) hud.fillRect(left - width / 2, top + 12, width * progress, 5);
+}
+
+function drawMap(me) {
+  hud.save();
+  hud.translate(815, 20);
+  hud.fillStyle = '#272128dd';
+  hud.beginPath();
+  hud.roundRect(0, 0, 168, 95, 10);
+  hud.fill();
+  hud.strokeStyle = '#ffffff5e';
+  hud.stroke();
+  hud.fillStyle = '#ffffff44';
+  hud.fillRect(83, 7, 1, 81);
+  for (const f of game.furniture) {
+    hud.fillStyle = f.marked ? '#ffd363' : colors[f.team];
+    hud.fillRect(f.x / 6 - 4, f.y / 6 - 4, 8, 8);
+  }
+  for (const x of bases) {
+    hud.fillStyle = '#5acaff';
+    hud.fillRect(x / 6 - 4, 46, 8, 8);
+  }
+  for (const p of game.players) {
+    hud.fillStyle = p.id === id ? 'white' : accents[p.team];
+    hud.beginPath();
+    hud.arc(p.x / 6, p.y / 6, 5, 0, Math.PI * 2);
+    hud.fill();
+  }
+  hud.translate(me.x / 6, me.y / 6);
+  hud.rotate(yaw);
+  hud.fillStyle = 'white';
+  hud.beginPath();
+  hud.moveTo(13, 0);
+  hud.lineTo(3, -4);
+  hud.lineTo(3, 4);
+  hud.fill();
+  hud.restore();
 }
 
 function draw(time) {
-  ctx.drawImage(backdrop, 0, 0);
-  game.furniture.forEach(furniture);
+  for (const ripple of ripples) ripple.scale.setScalar(12 + Math.sin(time / 440) * 5);
+  streamers.forEach((flag, i) => { flag.rotation.x = Math.sin(time / 510 + i * .53) * .19; });
+  const dt = Math.min(.1, (time - previousFrame) / 1000);
+  previousFrame = time;
+  yaw += (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * dt * 2.6;
+  const me = game.players.find(p => p.id === id);
   const actors = [...game.players, ...game.cleaners.map(c => ({ ...c, id: 'cleaner' + c.team }))];
-  const visible = new Set(actors.map(p => p.id));
-  for (const key of smooth.keys()) if (!visible.has(key)) smooth.delete(key);
-  actors.sort((a, b) => a.y - b.y);
-  for (const p of actors) {
-    const position = smooth.get(p.id) || { x: p.x, y: p.y };
-    const blend = Math.hypot(p.x - position.x, p.y - position.y) > 85 ? 1 : 0.27;
-    position.x += (p.x - position.x) * blend;
-    position.y += (p.y - position.y) * blend;
-    smooth.set(p.id, position);
-    if (p.mode) {
-      drawCleaner(p, time, position.x, position.y);
-      continue;
+  for (const [key, model] of smooth) {
+    if (!actors.some(p => p.id === key)) {
+      scene.remove(model);
+      smooth.delete(key);
     }
-    if (p.target !== -1 && p.action === 'pee') {
-      const target = game.furniture[p.target];
-      for (let i = 0; i < 5; i++) {
-        const t = (time / 350 + i / 5) % 1;
-        ellipse(position.x + (target.x - position.x) * t,
-          position.y + (target.y - position.y) * t - Math.sin(Math.PI * t) * 13, 2, 2, '#ffce67');
+  }
+  for (const p of actors) {
+    if (!smooth.has(p.id)) smooth.set(p.id, actor(p));
+    const model = smooth.get(p.id);
+    model.visible = p.mode !== 'hidden';
+    const dx = p.x - model.position.x, dz = p.y - model.position.z;
+    const blend = Math.hypot(dx, dz) > 90 ? 1 : 1 - Math.exp(-19 * dt);
+    model.position.x += dx * blend;
+    model.position.z += dz * blend;
+    const target = game.furniture[p.target];
+    if (target) model.rotation.y = -Math.atan2(target.y - p.y, target.x - p.x);
+    else if (p.id === id) model.rotation.y = -yaw;
+    else if (Math.hypot(dx, dz) > .3) model.rotation.y = -Math.atan2(dz, dx);
+    if (model.body) {
+      const step = p.moving ? Math.sin(time / 68) : 0;
+      model.body.position.y = p.action ? -2 : Math.abs(step) * 2 + Math.sin(time / 410) * .48;
+      model.body.rotation.z = p.action === 'poop' ? .14 : step * .038;
+      model.tail.rotation.x = Math.sin(time / 310) * .28;
+      model.legs.forEach((leg, i) => { leg.rotation.z = step * (i === 0 || i === 3 ? .55 : -.55); });
+    }
+  }
+  if (me) {
+    const pos = smooth.get(id).position;
+    const x = Math.cos(yaw), z = Math.sin(yaw);
+    camera.position.set(pos.x - x * 175, 130, pos.z - z * 175);
+    camera.lookAt(pos.x + x * 60, 5, pos.z + z * 60);
+  } else {
+    camera.position.set(45, 490, 780);
+    camera.lookAt(500, 0, 280);
+  }
+  camera.updateMatrixWorld();
+  hud.clearRect(0, 0, 1000, 560);
+  for (const f of game.furniture) {
+    if (!itemModels.has(f.id)) itemModels.set(f.id, buildItem(f));
+    const model = itemModels.get(f.id);
+    if (!model.marker) {
+      model.marker = new THREE.Mesh(rippleShape, new THREE.MeshBasicMaterial({ color: '#ffcb42' }));
+      model.marker.rotation.x = -Math.PI / 2;
+      model.marker.position.y = 2.8;
+      model.add(model.marker);
+    }
+    model.marker.visible = f.marked;
+    model.marker.scale.setScalar((f.kind === 'gauč' ? 54 : 39) + Math.sin(time / 310) * 2);
+    const dx = f.x - camera.position.x, dz = f.y - camera.position.z;
+    model.visible = !me || Math.hypot(dx, dz) > 145 ||
+      Math.abs(dx * Math.sin(yaw) - dz * Math.cos(yaw)) > 43;
+    if (me && model.visible && Math.hypot(f.x - me.x, f.y - me.y) < 330) {
+      const mark = f.markKind === 'poop' ? ' 💩' : f.marked ? ' 💧' : '';
+      tag(f.x, 83, f.y, f.kind + mark, f.marked ? '#ffd269' : colors[f.team]);
+    }
+  }
+  if (me) {
+    if (!me.water) tag(bases[me.team], 40, 298, 'VODA', '#8ee1ff');
+    for (const p of actors) {
+      const model = smooth.get(p.id);
+      if (!model.visible || (p.mode && Math.hypot(p.x - me.x, p.y - me.y) > 310)) continue;
+      let title = p.mode ? 'Uklízečka' : p.name;
+      if (p.action) title = p.action === 'poop' ? 'Kakání' : 'Čůrání';
+      if (p.bitten) title = 'Kousnutí!';
+      if (p.id !== id || p.progress || p.bitten) {
+        tag(model.position.x, 71, model.position.z, title, colors[p.team], p.progress);
       }
     }
-    cat(p, time, position.x, position.y);
+    drawMap(me);
+    hud.fillStyle = '#211b19dc';
+    hud.beginPath();
+    hud.roundRect(16, 18, 207, 42, 12);
+    hud.fill();
+    hud.font = 'bold 17px system-ui';
+    hud.textAlign = 'left';
+    hud.fillStyle = '#ffda73';
+    hud.fillText('● ' + me.coins, 30, 45);
+    hud.fillStyle = me.water ? '#9addff' : '#ffd4a6';
+    hud.fillText(me.water ? 'Voda plná' : 'Zpět k misce', 88, 45);
+    if (time < rewardUntil) {
+      hud.textAlign = 'center';
+      hud.font = 'bold 23px system-ui';
+      hud.fillStyle = '#382414';
+      hud.fillText(reward === 2 ? '+2 žetony' : '+1 žeton', 500, 94);
+    }
   }
+  renderer.render(scene, camera);
   requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
+
+function movement() {
+  const forward = Number(active('ArrowUp', 'KeyW')) - Number(active('ArrowDown', 'KeyS'));
+  const side = Number(active('KeyD')) - Number(active('KeyA'));
+  const length = Math.hypot(forward, side) || 1;
+  return {
+    x: (Math.cos(yaw) * forward - Math.sin(yaw) * side) / length,
+    y: (Math.sin(yaw) * forward + Math.cos(yaw) * side) / length
+  };
+}
 
 function setConnection(connected, message) {
   byId('dot').classList.toggle('online', connected);
@@ -406,7 +794,11 @@ function setConnection(connected, message) {
 function render() {
   const mine = game.players.find(p => p.id === id);
   for (let team = 0; team < 2; team++) {
-    byId('score' + team).textContent = game.furniture.filter(f => f.team !== team && f.marked).length + ' / 5';
+    const count = game.furniture.filter(f => f.team !== team && f.marked).length;
+    const score = byId('score' + team);
+    score.textContent = count + ' / 5';
+    score.parentElement.classList.toggle('mine', mine?.team === team);
+    Array.from(meters[team].children).forEach((segment, i) => segment.classList.toggle('on', i < count));
   }
   byId('timer').textContent = Math.floor(game.seconds / 60) + ':' + String(game.seconds % 60).padStart(2, '0');
   byId('coins').textContent = mine?.coins ?? 0;
@@ -452,7 +844,7 @@ function render() {
       const name = document.createElement('span');
       name.textContent = player.name + (player.id === id ? ' · ty' : '');
       const score = document.createElement('b');
-      score.textContent = player.score;
+      score.textContent = 'Celkem ' + player.score;
       row.append(name, score);
       byId('roster').append(row);
       if (player.bot) {
@@ -501,8 +893,7 @@ async function poll() {
       restart = false;
       update = await post('/play', {
         token: currentToken, buy, restart: newRound,
-        x: Number(active('ArrowRight', 'KeyD')) - Number(active('ArrowLeft', 'KeyA')),
-        y: Number(active('ArrowDown', 'KeyS')) - Number(active('ArrowUp', 'KeyW')),
+        ...movement(),
         mark: active('KeyE'), poop: active('KeyR'), bite
       });
     } else {
@@ -511,13 +902,17 @@ async function poll() {
       update = await response.json();
     }
     if (token !== currentToken) return;
+    if (currentToken) playEvents(update);
+    const winnerChanged = game.winner !== update.winner;
     game = update;
+    if (winnerChanged) updateMusicVolume();
     setConnection(true, 'Hráči: ' + game.players.filter(p => !p.bot).length);
     render();
   } catch (error) {
     if (token !== currentToken) return;
     if (error.status === 410) {
       id = token = undefined;
+      updateMusicVolume();
       byId('lobby').hidden = false;
       byId('finish').hidden = true;
       byId('join-error').textContent = error.message;
@@ -530,6 +925,7 @@ poll();
 
 byId('join').addEventListener('submit', async event => {
   event.preventDefault();
+  enableAudio();
   const button = event.submitter;
   button.disabled = true;
   byId('join-error').textContent = '';
@@ -537,6 +933,8 @@ byId('join').addEventListener('submit', async event => {
     const joined = await post('/join', { name: byId('name').value, difficulty: byId('difficulty').value });
     ({ token, id } = joined);
     game = joined;
+    updateMusicVolume();
+    yaw = game.players.find(p => p.id === id).team ? Math.PI - .24 : .24;
     keys.clear();
     byId('lobby').hidden = true;
     byId('rules').open = false;
@@ -557,6 +955,7 @@ window.addEventListener('blur', () => keys.clear());
 window.addEventListener('pagehide', () => {
   if (token) navigator.sendBeacon('/leave', JSON.stringify({ token }));
   id = token = undefined;
+  updateMusicVolume();
   byId('lobby').hidden = false;
   byId('finish').hidden = true;
 });

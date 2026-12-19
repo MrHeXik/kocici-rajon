@@ -5,6 +5,7 @@ const { randomUUID } = require('node:crypto');
 const os = require('node:os');
 
 const page = fs.readFileSync(path.join(__dirname, 'index.html'));
+const three = fs.readFileSync(path.join(__dirname, 'three.min.js'));
 const bases = [{ x: 120, y: 298 }, { x: 880, y: 298 }];
 const shelters = [{ x: 71, y: 206 }, { x: 929, y: 206 }];
 const upgradeCost = 2;
@@ -283,7 +284,7 @@ setInterval(() => {
         target.markedAt = now;
         target.markKind = action;
         p.water = false;
-        p.coins++;
+        p.coins += action === 'poop' ? 2 : 1;
         p.score++;
         p.progress = 0;
         p.target = -1;
@@ -340,6 +341,10 @@ async function readBody(req) {
 }
 
 const server = http.createServer(async (req, res) => {
+  if (req.method === 'GET' && req.url === '/three.min.js') {
+    res.writeHead(200, { 'Content-Type': 'application/javascript', 'Cache-Control': 'public, max-age=86400' });
+    return res.end(three);
+  }
   if (req.method === 'GET' && req.url === '/') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(page);
