@@ -23,7 +23,7 @@ const furniture = [
   [340, 438, 'stolek'], [134, 442, 'škrabadlo'],
   [866, 135, 'gauč'], [662, 137, 'pelíšek'], [785, 285, 'květina'],
   [660, 438, 'stolek'], [866, 442, 'škrabadlo']
-].map(([x, y, kind], id) => ({ id, x, y, kind, team: Number(id >= 5), marked: false }));
+].map(([x, y, kind], id) => ({ id, x, y, kind, team: Number(id >= 5), marked: false, markKind: null }));
 const players = new Map();
 let winner = null;
 let started = 0;
@@ -31,7 +31,7 @@ let ended = 0;
 let botSince = 0;
 const limit = (n, min, max) => Math.min(max, Math.max(min, n));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const emptyInput = () => ({ x: 0, y: 0, mark: false, bite: false });
+const emptyInput = () => ({ x: 0, y: 0, action: null, bite: false });
 
 function newCleaner(team) {
   return { ...shelters[team], team, upgrades: [], mode: 'idle', target: -1,
@@ -43,7 +43,7 @@ function resetPlayer(player) {
   const { x, y } = bases[player.team];
   const peers = [...players.values()].filter(p => p !== player && p.team === player.team).length;
   Object.assign(player, { x, y: y + (peers % 4) * 28, face: player.team ? -1 : 1,
-    coins: 0, score: 0, pawUntil: 0, bladderUntil: 0, target: -1, markStartedAt: 0,
+    coins: 0, score: 0, pawUntil: 0, bladderUntil: 0, target: -1, action: null, markStartedAt: 0,
     progress: 0, moving: false, water: true, bittenUntil: 0, input: emptyInput(), inputAt: 0 });
 }
 
@@ -55,7 +55,7 @@ function addPlayer(session, name, team, difficulty, bot = false) {
 }
 
 function resetRound() {
-  for (const item of furniture) Object.assign(item, { marked: false, markedAt: 0 });
+  for (const item of furniture) Object.assign(item, { marked: false, markedAt: 0, markKind: null });
   for (const cleaner of cleaners) Object.assign(cleaner, newCleaner(cleaner.team));
   for (const player of players.values()) resetPlayer(player);
   winner = null;
@@ -158,22 +158,25 @@ function botInput(player, now) {
   const guard = player.difficulty === 'hard' && !intruder && guardedOpponent(player);
   botShop(player, base, Boolean(intruder || guard), now);
   if (intruder) {
-    return { x: intruder.x - player.x, y: intruder.y - player.y, mark: false,
+    return { x: intruder.x - player.x, y: intruder.y - player.y,
       victim: distance(player, intruder) < biteRange ? intruder : null, defenseSpeed: level.defenseSpeed };
   }
   if (guard) {
     if (distance(player, guard) < 65) return emptyInput();
-    return { x: guard.x - player.x, y: guard.y - player.y, mark: false };
+    return { x: guard.x - player.x, y: guard.y - player.y };
   }
   if (now - botSince < 2500) return emptyInput();
   const victim = cleanerBiteTarget(player);
   if (!player.water) {
-    return { x: (base.x - player.x) / 80, y: (base.y - player.y) / 80, mark: false, victim };
+    return { x: (base.x - player.x) / 80, y: (base.y - player.y) / 80, victim };
   }
   const available = furniture.filter(item => item.team !== player.team && !item.marked);
   const target = available.sort((a, b) => distance(a, player) - distance(b, player))[0];
   if (!target) return { ...emptyInput(), victim };
-  return { x: (target.x - player.x) / 80, y: (target.y - player.y) / 80, mark: true, victim };
+  const canTakeLonger = player.difficulty === 'hard' && player.bladderUntil <= now &&
+    ![...players.values()].some(opponent => opponent.team !== player.team && distance(target, opponent) < 225);
+  return { x: (target.x - player.x) / 80, y: (target.y - player.y) / 80,
+    action: player.action ?? (canTakeLonger ? 'poop' : 'pee'), victim };
 }
 
 function moveCleaner(cleaner, goal, step) {
@@ -216,9 +219,10 @@ function updateCleaner(cleaner, dt, now) {
   const arrived = moveCleaner(cleaner, goal, (88 + 19 * level) * dt);
   cleaner.mode = arrived ? 'cleaning' : 'walking';
   if (!arrived) return;
-  cleaner.progress += dt / cleaningSeconds[level];
+  const duration = cleaningSeconds[level] * (item.markKind === 'poop' ? 2 : 1);
+  cleaner.progress += dt / duration;
   if (cleaner.progress >= 1) {
-    Object.assign(item, { marked: false, markedAt: 0 });
+    Object.assign(item, { marked: false, markedAt: 0, markKind: null });
     cleaner.target = -1;
     cleaner.progress = 0;
   }
@@ -252,35 +256,42 @@ setInterval(() => {
       victim.mode = 'fleeing';
     } else {
       victim.water = false;
+      victim.action = null;
       victim.bittenUntil = now + 2400;
     }
   }
   for (const [p, input] of inputs) {
-    const target = p.water && input.mark && furniture
+    const target = p.water && input.action && furniture
       .filter(item => item.team !== p.team && !item.marked && distance(item, p) < 62)
       .sort((a, b) => distance(a, p) - distance(b, p))[0];
-    if ((target?.id ?? -1) !== p.target) {
+    const action = target ? input.action : null;
+    if ((target?.id ?? -1) !== p.target || action !== p.action) {
       p.progress = 0;
       p.markStartedAt = target ? now : 0;
     }
     p.target = target ? target.id : -1;
+    p.action = action;
     p.moving = false;
     if (target) {
       if (Math.abs(target.x - p.x) > 4) p.face = Math.sign(target.x - p.x);
-      const duration = p.bladderUntil > now ? (p.bot ? 1.1 : 0.85) : (p.bot ? 2.2 : 1.65);
+      const baseDuration = p.bot ? 2.2 : 1.65;
+      const duration = action === 'poop' ? baseDuration * 2 :
+        p.bladderUntil > now ? (p.bot ? 1.1 : 0.85) : baseDuration;
       p.progress += dt / duration;
       if (p.progress >= 1) {
         target.marked = true;
         target.markedAt = now;
+        target.markKind = action;
         p.water = false;
         p.coins++;
         p.score++;
         p.progress = 0;
         p.target = -1;
+        p.action = null;
         if (furniture.every(item => item.team === p.team || item.marked)) {
           winner = p.team;
           ended = now;
-          for (const other of players.values()) Object.assign(other, { moving: false, progress: 0, target: -1 });
+          for (const other of players.values()) Object.assign(other, { moving: false, progress: 0, target: -1, action: null });
           break;
         }
       }
@@ -362,7 +373,7 @@ const server = http.createServer(async (req, res) => {
   if (body.restart && winner !== null) resetRound();
   if (winner === null) {
     player.input = { x: limit(Number(body.x) || 0, -1, 1), y: limit(Number(body.y) || 0, -1, 1),
-      mark: body.mark === true, bite: body.bite === true };
+      action: body.poop === true ? 'poop' : body.mark === true ? 'pee' : null, bite: body.bite === true };
     player.inputAt = player.seen;
     if (body.buy) buyUpgrade(player, body.buy, player.seen);
   }

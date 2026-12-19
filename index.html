@@ -50,6 +50,9 @@
   .card { border-radius: 14px; border: 1px solid var(--line); background: #24211d; padding: 14px }
   .shop-title { justify-content: space-between; margin-bottom: 12px; gap: 7px }
   .card h2 { font-size: 17px }
+  .rules summary { color: #f7eedc; cursor: pointer; font-size: 15px; font-weight: 800 }
+  .rules ol { margin: 9px 0 0; padding-left: 18px; color: var(--muted); font-size: 12px; line-height: 1.45 }
+  .rules li + li { margin-top: 5px }
   .tokens { color: var(--gold); background: #3c3020; border-radius: 7px; padding: 4px 8px; font-size: 13px; white-space: nowrap }
   .item { width: 100%; gap: 9px; text-align: left; background: #302921; border-color: #4a3e32; color: #f7eedc; margin-top: 7px; padding: 8px }
   .item:hover:not(:disabled) { background: #4b3b24 }
@@ -96,7 +99,7 @@
         <div class="veil" id="lobby">
           <form class="dialog" id="join">
             <h2>Vstup do arény</h2>
-            <p>Označ všech pět soupeřových věcí, než je uklízečka stihne vyčistit.</p>
+            <p>Doběhni k soupeřově věci a podrž <strong>E</strong> pro čůrání nebo <strong>R</strong> pro kakání. Vyhraje tým, který označí všech pět soupeřových věcí současně.</p>
             <label class="difficulty" for="difficulty">Obtížnost bota
               <select id="difficulty">
                 <option value="easy">Lehká</option>
@@ -113,19 +116,28 @@
         </div>
       </section>
       <div class="controls">
-        <span><kbd>WASD</kbd> <kbd>↑↓←→</kbd> pohyb</span><span><kbd>E</kbd> drž u soupeřovy věci</span><span><kbd>F</kbd> kousni uklízečku nebo čůrajícího soupeře</span>
+        <span><kbd>WASD</kbd> <kbd>↑↓←→</kbd> pohyb</span><span><kbd>E</kbd> čůrat</span><span><kbd>R</kbd> kakat</span><span><kbd>F</kbd> kousnout</span>
         <span class="status" id="hint" role="status"></span>
       </div>
       <div class="touch">
         <div class="directions"><button data-key="ArrowLeft" aria-label="Doleva">←</button><button data-key="ArrowUp" aria-label="Nahoru">↑</button><button data-key="ArrowDown" aria-label="Dolů">↓</button><button data-key="ArrowRight" aria-label="Doprava">→</button></div>
-        <div class="directions"><button data-key="KeyE">Označit</button><button data-key="KeyF">Kousnout</button></div>
+        <div class="directions"><button data-key="KeyE">Čůrat</button><button data-key="KeyR">Kakat</button><button data-key="KeyF">Kousnout</button></div>
       </div>
     </div>
     <aside class="side" aria-label="Hráči a vylepšení">
+      <details class="card rules" id="rules" open>
+        <summary>Jak se hraje</summary>
+        <ol>
+          <li>Každý tým brání pět věcí ve svém bytě. Vyhrajete, jakmile bude všech pět soupeřových věcí označených najednou.</li>
+          <li>U soupeřovy věci drž <strong>E</strong> pro čůrání nebo <strong>R</strong> pro kakání. Kakání i jeho úklid trvají dvakrát déle. Za označení dostaneš žeton a pak se vrať ke své misce.</li>
+          <li>Uklízečky věci postupně čistí. Klávesou <strong>F</strong> můžeš zahnat soupeřovu uklízečku nebo přerušit soupeře při označování.</li>
+          <li>Za žetony si na vlastní polovině koupíš vylepšení na 20 sekund.</li>
+        </ol>
+      </details>
       <section class="card">
         <div class="shop-title"><h2>Obchod</h2><span class="tokens">● <b id="coins">0</b> žetonů</span></div>
         <button class="item" id="paw" disabled><span class="item-icon" aria-hidden="true">🐾</span><span><strong>Rychlá packa</strong><small>Rychlejší běh</small></span><output id="paw-cost">2 ●</output></button>
-        <button class="item" id="bladder" disabled><span class="item-icon" aria-hidden="true">◆</span><span><strong>Super močák</strong><small>Rychlejší označování</small></span><output id="bladder-cost">2 ●</output></button>
+        <button class="item" id="bladder" disabled><span class="item-icon" aria-hidden="true">◆</span><span><strong>Super močák</strong><small>Rychlejší čůrání</small></span><output id="bladder-cost">2 ●</output></button>
         <button class="item" id="cleaner" disabled><span class="item-icon" aria-hidden="true">✦</span><span><strong>Týmová uklízečka</strong><small id="cleaner-level">Rychlejší úklid · 0 / 3</small></span><output id="cleaner-cost">2 ●</output></button>
         <p class="note">Vylepšení trvá 20 s. Nakoupíš na vlastní polovině.</p>
       </section>
@@ -235,7 +247,7 @@ floor();
 backdrop.getContext('2d').drawImage(canvas, 0, 0);
 
 function furniture(item) {
-  const { x, y, kind, marked, team } = item;
+  const { x, y, kind, marked, markKind, team } = item;
   const accent = team ? '#cf7e6c' : '#69a78b';
   const dark = team ? '#633732' : '#335b4d';
   const light = team ? '#f0a894' : '#a5d6b7';
@@ -274,7 +286,13 @@ function furniture(item) {
   }
   box(x - 39, y + 32, 78, 20, 7, '#211c17dd');
   label(kind, x + (marked ? -5 : 0), y + 46, 12, marked ? '#ffdb8a' : '#fff1db');
-  if (marked) label('✓', x + 28, y + 46, 12, '#ffdb8a', 900);
+  if (markKind === 'poop') {
+    ellipse(x + 27, y + 44, 7, 4, '#a9693e');
+    ellipse(x + 27, y + 41, 5, 3, '#c08957');
+    ellipse(x + 28, y + 39, 3, 2, '#d4a36f');
+  } else if (marked) {
+    label('✓', x + 28, y + 46, 12, '#ffdb8a', 900);
+  }
 }
 
 function cat(player, time, x, y) {
@@ -320,7 +338,7 @@ function cat(player, time, x, y) {
   label(name, x, y + 32, 12, main);
   if (player.progress > 0) {
     box(x - 25, y - 48, 50, 6, 3, '#241a13');
-    box(x - 24, y - 47, 48 * player.progress, 4, 2, '#ffce67');
+    box(x - 24, y - 47, 48 * player.progress, 4, 2, player.action === 'poop' ? '#e4a775' : '#ffce67');
   } else if (player.bitten) {
     label('!', x, y - 40, 19, '#ffbc80', 900);
   }
@@ -366,7 +384,7 @@ function draw(time) {
       drawCleaner(p, time, position.x, position.y);
       continue;
     }
-    if (p.target !== -1) {
+    if (p.target !== -1 && p.action === 'pee') {
       const target = game.furniture[p.target];
       for (let i = 0; i < 5; i++) {
         const t = (time / 350 + i / 5) % 1;
@@ -412,10 +430,10 @@ function render() {
   let hint = '';
   if (mine && game.winner === null) {
     if (mine.bitten && !mine.water) hint = 'Soupeř tě kousl. Vrať se k misce.';
-    else if (canBiteCat) hint = 'F · přerušit soupeřovo čůrání';
+    else if (canBiteCat) hint = 'F · přerušit soupeřovo označování';
     else if (canBite) hint = 'F · kousnout uklízečku';
     else if (!mine.water) hint = 'Doplň vodu doma.';
-    else if (nearby) hint = 'Podrž E · ' + nearby.kind;
+    else if (nearby) hint = nearby.kind + ' · podrž E pro čůrání nebo R pro kakání';
   }
   if (byId('hint').textContent !== hint) byId('hint').textContent = hint;
   const bot = game.players.find(p => p.bot);
@@ -485,7 +503,7 @@ async function poll() {
         token: currentToken, buy, restart: newRound,
         x: Number(active('ArrowRight', 'KeyD')) - Number(active('ArrowLeft', 'KeyA')),
         y: Number(active('ArrowDown', 'KeyS')) - Number(active('ArrowUp', 'KeyW')),
-        mark: active('KeyE'), bite
+        mark: active('KeyE'), poop: active('KeyR'), bite
       });
     } else {
       const response = await fetch('/state', { signal: AbortSignal.timeout(3000) });
@@ -521,12 +539,13 @@ byId('join').addEventListener('submit', async event => {
     game = joined;
     keys.clear();
     byId('lobby').hidden = true;
+    byId('rules').open = false;
     render();
   } catch (error) {
     byId('join-error').textContent = error.status ? error.message : 'Spusť server a otevři hru přes jeho adresu.';
   } finally { button.disabled = false; }
 });
-const inputs = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyF'];
+const inputs = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyR', 'KeyF'];
 window.addEventListener('keydown', event => {
   if (!token || !inputs.includes(event.code)) return;
   event.preventDefault();
