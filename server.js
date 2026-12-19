@@ -340,17 +340,18 @@ async function readBody(req) {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (req.method === 'GET' && req.url === '/') {
+  const route = req.url.split('?', 1)[0];
+  if ((req.method === 'GET' || req.method === 'HEAD') && route === '/') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(page);
   }
-  if (req.method === 'GET' && req.url === '/state') return json(res, 200, state());
-  if (req.method !== 'POST' || !['/join', '/play', '/leave'].includes(req.url)) {
+  if (req.method === 'GET' && route === '/state') return json(res, 200, state());
+  if (req.method !== 'POST' || !['/join', '/play', '/leave'].includes(route)) {
     return json(res, 404, { error: 'Nenalezeno' });
   }
   let body;
   try { body = await readBody(req); } catch { return json(res, 400, { error: 'Neplatný požadavek' }); }
-  if (req.url === '/join') {
+  if (route === '/join') {
     const humans = [...players.values()].filter(p => !p.bot);
     if (humans.length >= 12) return json(res, 409, { error: 'Aréna je plná.' });
     const team = Number(humans.filter(p => p.team === 0).length > humans.filter(p => p.team === 1).length);
@@ -364,7 +365,7 @@ const server = http.createServer(async (req, res) => {
   }
   const player = players.get(body.token);
   if (!player || player.bot) return json(res, 410, { error: 'Připoj se znovu.' });
-  if (req.url === '/leave') {
+  if (route === '/leave') {
     players.delete(player.session);
     balanceBot();
     return json(res, 200, {});
