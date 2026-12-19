@@ -130,7 +130,7 @@
         <ol>
           <li>Každý tým brání pět věcí ve svém bytě. Vyhrajete, jakmile bude všech pět soupeřových věcí označených najednou.</li>
           <li>U soupeřovy věci drž <strong>E</strong> pro čůrání nebo <strong>R</strong> pro kakání. Kakání i jeho úklid trvají dvakrát déle. Za označení dostaneš žeton a pak se vrať ke své misce.</li>
-          <li>Uklízečky věci postupně čistí. Klávesou <strong>F</strong> můžeš zahnat soupeřovu uklízečku nebo přerušit soupeře při označování.</li>
+          <li>Stiskni <strong>F</strong> u soupeřovy kočky. Kousnutím obě přijdete o vodu a přerušíte označování. Vrať se k misce. Stejnou klávesou zaženeš soupeřovu uklízečku.</li>
           <li>Za žetony si na vlastní polovině koupíš vylepšení na 20 sekund.</li>
         </ol>
       </details>
@@ -426,11 +426,11 @@ function render() {
   const nearby = mine && game.furniture.find(f => f.team !== mine.team && !f.marked && Math.hypot(f.x - mine.x, f.y - mine.y) < 62);
   const rival = mine && game.cleaners[1 - mine.team];
   const canBite = rival && ['walking', 'cleaning'].includes(rival.mode) && Math.hypot(rival.x - mine.x, rival.y - mine.y) < 52;
-  const canBiteCat = mine && game.players.some(p => p.team !== mine.team && p.progress > 0 && Math.hypot(p.x - mine.x, p.y - mine.y) < 52);
+  const canBiteCat = mine && game.players.some(p => p.team !== mine.team && Math.hypot(p.x - mine.x, p.y - mine.y) < 52);
   let hint = '';
   if (mine && game.winner === null) {
-    if (mine.bitten && !mine.water) hint = 'Soupeř tě kousl. Vrať se k misce.';
-    else if (canBiteCat) hint = 'F · přerušit soupeřovo označování';
+    if (mine.bitten && !mine.water) hint = 'Kousnutí! Obě kočky přišly o vodu. Vrať se k misce.';
+    else if (canBiteCat) hint = 'F · kousnout soupeře (oba ztratíte vodu)';
     else if (canBite) hint = 'F · kousnout uklízečku';
     else if (!mine.water) hint = 'Doplň vodu doma.';
     else if (nearby) hint = nearby.kind + ' · podrž E pro čůrání nebo R pro kakání';
@@ -495,7 +495,7 @@ async function poll() {
     if (currentToken) {
       const buy = queuedBuy;
       const newRound = restart;
-      const bite = queuedBite || active('KeyF');
+      const bite = queuedBite;
       queuedBuy = undefined;
       queuedBite = false;
       restart = false;

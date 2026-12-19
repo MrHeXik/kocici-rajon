@@ -100,11 +100,11 @@ function buyUpgrade(player, item, now) {
   return true;
 }
 
-function markingOpponent(player, range, latestStart = Infinity) {
+function nearestOpponent(player, range, latestStart = null) {
   let closest = null;
   for (const opponent of players.values()) {
-    if (opponent.team === player.team || opponent.target === -1 ||
-        opponent.progress <= 0 || opponent.markStartedAt > latestStart) continue;
+    if (opponent.team === player.team) continue;
+    if (latestStart !== null && (opponent.progress <= 0 || opponent.markStartedAt > latestStart)) continue;
     const gap = distance(player, opponent);
     if (gap < range) {
       closest = opponent;
@@ -154,7 +154,7 @@ function botShop(player, base, defending, now) {
 function botInput(player, now) {
   const base = bases[player.team];
   const level = botLevels.get(player.difficulty);
-  const intruder = markingOpponent(player, level.range, now - level.reaction);
+  const intruder = nearestOpponent(player, level.range, now - level.reaction);
   const guard = player.difficulty === 'hard' && !intruder && guardedOpponent(player);
   botShop(player, base, Boolean(intruder || guard), now);
   if (intruder) {
@@ -247,8 +247,12 @@ setInterval(() => {
     const input = p.bot ? botInput(p, now) : now - p.inputAt < 400 ? p.input : emptyInput();
     inputs.set(p, input);
     const victim = p.bot ? input.victim : input.bite &&
-      (markingOpponent(p, biteRange) || cleanerBiteTarget(p));
-    if (victim) bitten.add(victim);
+      (nearestOpponent(p, biteRange) || cleanerBiteTarget(p));
+    if (!p.bot) input.bite = false;
+    if (victim) {
+      bitten.add(victim);
+      if (!victim.mode) bitten.add(p);
+    }
   }
   for (const victim of bitten) {
     Object.assign(victim, { target: -1, progress: 0 });
@@ -305,7 +309,7 @@ setInterval(() => {
     if (Math.abs(input.x) > 0.03) p.face = Math.sign(input.x);
     if (canMove(x, p.y) || p.bot) { p.moving ||= x !== p.x; p.x = x; }
     if (canMove(p.x, y) || p.bot) { p.moving ||= y !== p.y; p.y = y; }
-    if (!p.water && distance(p, bases[p.team]) < 36) p.water = true;
+    if (!p.water && !bitten.has(p) && distance(p, bases[p.team]) < 36) p.water = true;
   }
   if (winner === null) for (const cleaner of cleaners) updateCleaner(cleaner, dt, now);
 }, 35).unref();
